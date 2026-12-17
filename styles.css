@@ -261,6 +261,13 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 .mini-time { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mini-controls { display: flex; gap: 8px; justify-content: center; }
 .mini .btn-round { width: 40px; height: 40px; font-size: 14px; }
+.mini-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; padding-bottom: 4px; }
+.mini-tab {
+  flex: none; max-width: 120px; padding: 4px 10px; border-radius: 999px; cursor: pointer; font-size: 0.8rem;
+  border: 1.5px solid var(--line); border-left: 4px solid var(--task-color); background: var(--surface);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mini-tab.is-active { background: var(--accent-soft); border-color: var(--accent); border-left-color: var(--task-color); font-weight: 600; }
 
 /* ---------- Narrow windows ---------- */
 @media (max-width: 420px) {

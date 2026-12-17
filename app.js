@@ -155,6 +155,9 @@ function startOf(range) {
 const project = (id) => data.projects.find((p) => p.id === id);
 const service = (p, id) => (p ? p.services.find((s) => s.id === id) || p.services[0] : null);
 const task = (id) => data.tasks.find((t) => t.id === id);
+/** The rate an entry is billed at: its own rate if someone changed it, otherwise its service's rate. */
+const rateOf = (x) => (x.rate !== null && x.rate !== undefined && x.rate !== '' ? +x.rate : service(project(x.projectId), x.serviceId)?.amount || 0);
+const unitOf = (x) => (service(project(x.projectId), x.serviceId)?.type === 'flat' ? '(flat price)' : '(per hour)');
 const activeProjects = () => data.projects.filter((p) => !p.archived);
 const tabTasks = () => data.tasks.filter((t) => !t.archived);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,7 +216,7 @@ function stop({ quiet = false } = {}) {
   if (!hasTimer()) return null;
   const t = ensureTask();
   const ms = elapsed();
-  const entry = { id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId,
+  const entry = { id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
     start: data.current.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false };
   data.entries.unshift(entry);
   data.current = { taskId: t.id, startedAt: null, accumulatedMs: 0, firstStart: null };
@@ -336,10 +339,11 @@ $('#projectSelect').addEventListener('change', (ev) => {
   const t = ensureTask();
   t.projectId = ev.target.value;
   t.serviceId = project(t.projectId)?.services[0]?.id || null;
+  t.rate = null;
   save(); renderAll();
 });
 $('#serviceSelect').addEventListener('change', (ev) => {
-  const t = ensureTask(); t.serviceId = ev.target.value; save(); renderAll();
+  const t = ensureTask(); t.serviceId = ev.target.value; t.rate = null; save(); renderAll();
 });
 
 /* Task dialog: add / rename / move / remove a task tab */
@@ -353,16 +357,31 @@ function openTaskDialog(id) {
   const pid = t ? t.projectId : (currentTask()?.projectId || activeProjects()[0]?.id);
   f.projectId.innerHTML = projectOptions(pid);
   f.serviceId.innerHTML = serviceOptions(f.projectId.value, t ? t.serviceId : null);
+  syncRateField(f, t ? t.rate : null);
   $('#removeTaskBtn').hidden = !t;
   $('#taskDialog').showModal();
 }
-$('#taskForm').projectId.addEventListener('change', (ev) => { $('#taskForm').serviceId.innerHTML = serviceOptions(ev.target.value); });
+/** Fills a dialog's rate box: the custom rate if there is one, otherwise the chosen service's rate. */
+function syncRateField(f, custom) {
+  const fake = { projectId: f.projectId.value, serviceId: f.serviceId.value, rate: custom };
+  f.rate.value = rateOf(fake);
+  f.rate.dataset.serviceRate = rateOf({ ...fake, rate: null });
+  $('[data-rate-unit]', f).textContent = unitOf(fake);
+}
+/** Only keep a custom rate when it differs from the service's rate. */
+function customRate(f) {
+  return f.rate.value !== '' && +f.rate.value !== +f.rate.dataset.serviceRate ? +f.rate.value : null;
+}
+for (const f of [$('#taskForm'), $('#entryForm')]) {
+  f.projectId.addEventListener('change', () => { f.serviceId.innerHTML = serviceOptions(f.projectId.value); syncRateField(f, null); });
+  f.serviceId.addEventListener('change', () => syncRateField(f, null));
+}
 $('#taskForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
   let t = task(editingTaskId);
   if (!t) { t = { id: uid(), archived: false }; data.tasks.push(t); if (!hasTimer()) data.current.taskId = t.id; }
-  Object.assign(t, { name: f.name.value.trim(), projectId: f.projectId.value, serviceId: f.serviceId.value });
+  Object.assign(t, { name: f.name.value.trim(), projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f) });
   save(); renderAll();
 });
 $('#removeTaskBtn').addEventListener('click', () => {
@@ -439,13 +458,13 @@ function openEntryDialog(id, note) {
   f.task.value = e ? e.task : (t ? t.name : '');
   f.projectId.innerHTML = projectOptions(e ? e.projectId : t?.projectId || activeProjects()[0]?.id, true);
   f.serviceId.innerHTML = serviceOptions(f.projectId.value, e ? e.serviceId : t?.serviceId);
+  syncRateField(f, e ? e.rate : null);
   f.date.value = dateInputValue(e ? e.start : Date.now());
   f.duration.value = e ? short(e.durationMs) : '';
   f.notes.value = e ? e.notes || '' : '';
   f.billed.checked = e ? e.billed : false;
   $('#entryDialog').showModal();
 }
-$('#entryForm').projectId.addEventListener('change', (ev) => { $('#entryForm').serviceId.innerHTML = serviceOptions(ev.target.value); });
 
 $('#entryForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
@@ -458,7 +477,7 @@ $('#entryForm').addEventListener('submit', (ev) => {
   const keepTime = e.start ? new Date(e.start) : new Date(Date.now() - ms); // new entries count as "just finished"
   day.setHours(keepTime.getHours(), keepTime.getMinutes());
   const t = data.tasks.find((x) => x.name === f.task.value.trim() && x.projectId === f.projectId.value);
-  Object.assign(e, { task: f.task.value.trim(), taskId: t ? t.id : null, projectId: f.projectId.value, serviceId: f.serviceId.value,
+  Object.assign(e, { task: f.task.value.trim(), taskId: t ? t.id : null, projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f),
     start: day.getTime(), durationMs: ms, notes: f.notes.value.trim(), billed: f.billed.checked });
   save(); renderAll();
 });
@@ -626,18 +645,21 @@ function buildLines(entries) {
     const bySvc = new Map();
     for (const e of list) {
       const s = service(p, e.serviceId);
-      if (!bySvc.has(s.id)) bySvc.set(s.id, { s, tasks: new Map() });
+      if (!bySvc.has(s.id)) bySvc.set(s.id, { s, tasks: new Map(), rates: new Map() });
       const g = bySvc.get(s.id);
-      g.tasks.set(e.task, (g.tasks.get(e.task) || 0) + e.durationMs);
+      const key = e.task + '\u0000' + rateOf(e); // same task at two different rates = two lines
+      g.tasks.set(key, (g.tasks.get(key) || 0) + e.durationMs);
+      g.rates.set(key, rateOf(e));
     }
     const groups = [...bySvc.values()];
     const flatSvcs = groups.filter((g) => g.s.type === 'flat');
     const hourlySvcs = groups.filter((g) => g.s.type === 'hourly');
-    const details = (g) => [...g.tasks].map(([t, ms]) => line('detail', t, hours(ms), 'hrs', 0));
+    const name = (key) => key.split('\u0000')[0];
+    const details = (g) => [...g.tasks].map(([k, ms]) => line('detail', name(k), hours(ms), 'hrs', 0));
 
     if (p.billing === 'hourly') {
       for (const g of hourlySvcs) {
-        for (const [t, ms] of g.tasks) lines.push(line('item', `${p.name}: ${g.s.name} (${t})`, hours(ms), 'hrs', g.s.amount));
+        for (const [k, ms] of g.tasks) lines.push(line('item', `${p.name}: ${g.s.name} (${name(k)})`, hours(ms), 'hrs', g.rates.get(k)));
       }
     } else {
       const totalH = hourlySvcs.reduce((s, g) => s + groupHours(g), 0);
@@ -654,7 +676,7 @@ function buildLines(entries) {
       }
     }
     for (const g of flatSvcs) {
-      lines.push(line('item', `${p.name}: ${g.s.name}`, 1, 'item', g.s.amount));
+      lines.push(line('item', `${p.name}: ${g.s.name}`, 1, 'item', Math.max(...g.rates.values())));
       lines.push(...details(g));
     }
   }
@@ -851,10 +873,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
 
 // Mini timer that floats above Figma, Photoshop, etc. (Chrome & Edge "Document Picture-in-Picture").
 let miniWin = null;
+let miniTabsKey = ''; // so the task buttons are only redrawn when something about them changes
 if ('documentPictureInPicture' in window) $('#popoutBtn').hidden = false;
 $('#popoutBtn').addEventListener('click', async () => {
   if (miniWin) { miniWin.close(); return; }
-  miniWin = await documentPictureInPicture.requestWindow({ width: 280, height: 180 });
+  miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 230 });
+  miniTabsKey = '';
   for (const sheet of document.styleSheets) {
     try {
       const style = miniWin.document.createElement('style');
@@ -870,6 +894,10 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=stop]', d).addEventListener('click', () => stop());
   $('[data-mini=prev]', d).addEventListener('click', () => stepTask(-1));
   $('[data-mini=next]', d).addEventListener('click', () => stepTask(1));
+  $('[data-mini=tabs]', d).addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-task]');
+    if (b) switchToTask(b.dataset.task);
+  });
   d.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowLeft') stepTask(-1);
     if (ev.key === 'ArrowRight') stepTask(1);
@@ -894,6 +922,16 @@ function renderMini() {
     b.disabled = !n;
     b.setAttribute('aria-label', n ? `Switch to ${dir < 0 ? 'previous' : 'next'} task: ${n.name}` : 'No other task');
     b.title = n ? n.name : '';
+  }
+  const key = JSON.stringify([tabTasks().map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
+  if (key !== miniTabsKey) {
+    miniTabsKey = key;
+    $('[data-mini=tabs]', d).innerHTML = tabTasks().map((x) => {
+      const on = x.id === data.current.taskId;
+      const c = project(x.projectId)?.color || '#999';
+      return `<button class="mini-tab ${on ? 'is-active' : ''}" data-task="${x.id}" aria-pressed="${on}" style="--task-color:${esc(c)}"
+        aria-label="${esc(x.name)}${on ? (isRunning() ? ', running. Press to pause' : ', selected. Press to start') : '. Press to switch and start'}">${esc(x.name)}</button>`;
+    }).join('');
   }
 }
 
