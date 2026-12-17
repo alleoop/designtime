@@ -6,14 +6,14 @@ A forgiving time tracker for creative teams. Track what you're working on, jump 
 
 ## What it does
 
-- **Big circle timer.** Type the task, pick a project, press play. Pause, stop (saves it), or ✕ (throws it away). The ring fills once every hour. Space bar starts and pauses.
-- **Jump between tasks.** Every finished task has a ▶ button. Press it while another timer is running and the running one is saved first, then the new one starts. No lost time.
-- **Forgot to stop?** If a timer runs more than 3 hours, the app asks you to check the time when you stop it.
-- **Fix anything.** Click a finished task to change its name, project, date or time ("1:30", "90m", "1.5h" all work). "+ Add time" logs work you did away from the timer.
-- **Projects.** Each project belongs to a client and is billed either by the hour or as a monthly retainer (a monthly fee that includes some hours; extra hours use the hourly rate). Retainer projects show a bar of hours used this month.
-- **Invoice.** Pick a client and dates. Time is grouped by project and task. Print it or save it as a PDF, then "Mark as billed" so it won't be billed twice.
-- **Works next to your design apps.** Install it as its own app window (the ⤓ button in Chrome or Edge), and use ⧉ to float a mini timer above Figma, Photoshop or anything else.
-- **Private.** Your data stays in your browser on your computer. Use Projects → "Download backup" now and then.
+- **Task tabs.** Add the tasks you'll work on today. Click a tab to switch to it and start its timer; the time on the task you left is saved automatically. Each tab shows its name, project and time today.
+- **Big circle timer with arrows.** ‹ and › beside the timer jump to the previous/next task (keyboard: ← →). Space starts and pauses. Click the task name to rename it.
+- **Finished tasks** with a billed / unbilled switch on each one. Click a task to fix its name, project, service, date or time ("1:30", "90m", "1.5h" all work). If a timer ran more than 3 hours you're asked to check it.
+- **Projects** are billed by the hour, as a monthly retainer, or as a flat fee. Each project has its own **services and rates**, hourly or flat price (e.g. Logo design $95/h, Social post pack $400 flat).
+- **Invoice** built from your tracked time, then fully editable: change any line, add your own lines and breakdown notes, set dates, tax and notes. Print or save as PDF, then mark the time as billed.
+- **Settings** (⚙): your name and details, currency, default rate, tax, payment terms, invoice notes, backups. Accounts/sign-in are planned for later.
+- **Works next to your design apps.** Install it (⤓ in Chrome or Edge) and use ⧉ to float a mini timer, with task arrows, above Figma, Photoshop or anything else.
+- **Private.** Your data stays in your browser on your computer. Use Settings → "Download backup" now and then.
 
 ## The files
 

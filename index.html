@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Designtime</title>
-  <meta name="description" content="A forgiving time tracker for creative teams: track tasks, switch freely, invoice by the hour or against a retainer.">
+  <meta name="description" content="A forgiving time tracker for creative teams: track tasks, switch freely, invoice by the hour, flat fee or retainer.">
   <meta name="theme-color" content="#7c3aed">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -14,57 +14,79 @@
 <body>
   <!--
     HOW THIS PAGE IS ORGANISED
-    1. Top bar: app name, tabs, install / pop-out buttons
-    2. "Timer" view: big circle timer + finished tasks list
-    3. "Invoice" view: pick a client, see the line items, print or save as PDF
-    4. "Projects" view: your clients/projects, hourly rate or monthly retainer
-    5. Pop-up dialogs (edit an entry, add/edit a project)
+    1. Top bar: app name, tabs, pop-out / install / settings buttons
+    2. "Timer" view: task tabs, big circle timer with arrows, finished tasks list
+    3. "Invoice" view: pick a client, then edit the invoice however you like
+    4. "Projects" view: clients/projects, how each is billed, and its services & rates
+    5. "Settings" view: your details, money defaults, account (coming later), backups
+    6. Pop-up dialogs (edit an entry, a task, a project)
     All the look-and-feel lives in styles.css. All the behaviour lives in app.js.
   -->
 
   <header class="topbar">
     <span class="brand">designtime</span>
-    <nav class="tabs" role="tablist">
-      <button class="tab is-active" data-view="timer" role="tab">Timer</button>
-      <button class="tab" data-view="invoice" role="tab">Invoice</button>
-      <button class="tab" data-view="projects" role="tab">Projects</button>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
+      <button class="tab" data-view="invoice">Invoice</button>
+      <button class="tab" data-view="projects">Projects</button>
     </nav>
     <div class="topbar-actions">
-      <button id="popoutBtn" class="icon-btn" title="Float a mini timer on top of other apps" hidden>⧉</button>
-      <button id="installBtn" class="icon-btn" title="Install as a desktop app" hidden>⤓</button>
+      <button id="popoutBtn" class="icon-btn" aria-label="Float a mini timer on top of other apps" title="Float a mini timer on top of other apps" hidden>⧉</button>
+      <button id="installBtn" class="icon-btn" aria-label="Install as a desktop app" title="Install as a desktop app" hidden>⤓</button>
+      <button class="icon-btn" data-view="settings" aria-label="Settings" title="Settings">⚙</button>
     </div>
   </header>
 
   <!-- ================= TIMER VIEW ================= -->
   <main id="view-timer" class="view is-active">
-    <section class="timer-card">
-      <div class="ring-wrap">
-        <!-- The ring fills up once every hour. -->
-        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="ring-track" cx="100" cy="100" r="88"></circle>
-          <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="88"></circle>
-        </svg>
-        <div class="ring-center">
-          <input id="taskInput" class="task-input" type="text" placeholder="What are you working on?" maxlength="120" list="taskSuggestions">
-          <datalist id="taskSuggestions"></datalist>
-          <div id="timeDisplay" class="time-display">00:00:00</div>
-          <select id="projectSelect" class="project-select" aria-label="Project"></select>
+    <section class="timer-card" aria-label="Timer">
+
+      <!-- Task tabs: click one to switch to it and start its timer -->
+      <div class="task-tabs-head">
+        <h2 id="taskTabsLabel">Today's tasks</h2>
+        <button id="addTaskBtn" class="btn-small">+ Task</button>
+      </div>
+      <div id="taskTabs" class="task-tabs" role="group" aria-labelledby="taskTabsLabel"></div>
+
+      <div class="timer-row">
+        <button id="prevTaskBtn" class="arrow-btn" aria-label="Switch to previous task">‹</button>
+        <div class="ring-wrap">
+          <!-- The ring fills up once every hour. -->
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-track" cx="100" cy="100" r="88"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="88"></circle>
+          </svg>
+          <div class="ring-center">
+            <label class="visually-hidden" for="taskInput">Task name</label>
+            <input id="taskInput" class="task-input" type="text" placeholder="Name your task" maxlength="120">
+            <div id="timeDisplay" class="time-display" role="timer" aria-live="off">00:00:00</div>
+            <label class="visually-hidden" for="projectSelect">Project</label>
+            <select id="projectSelect" class="project-select"></select>
+          </div>
         </div>
+        <button id="nextTaskBtn" class="arrow-btn" aria-label="Switch to next task">›</button>
+      </div>
+
+      <div class="service-line">
+        <label for="serviceSelect">Service</label>
+        <select id="serviceSelect"></select>
+        <button id="editTaskBtn" class="btn-link">Edit task</button>
       </div>
 
       <div class="controls">
-        <button id="playBtn" class="btn-round btn-primary" title="Start (Space)">▶</button>
-        <button id="stopBtn" class="btn-round" title="Stop and save" disabled>■</button>
-        <button id="discardBtn" class="btn-round btn-quiet" title="Throw this timer away" disabled>✕</button>
+        <button id="playBtn" class="btn-round btn-primary" aria-label="Start timer">▶</button>
+        <button id="stopBtn" class="btn-round" aria-label="Stop and save time" disabled>■</button>
+        <button id="discardBtn" class="btn-round btn-quiet" aria-label="Throw this timer away" disabled>✕</button>
       </div>
-      <p class="hint" id="timerHint">Type a task, pick a project, press play. Switch tasks any time from the list below.</p>
+      <p class="hint" id="timerHint" aria-live="polite"></p>
     </section>
 
-    <section class="entries">
+    <section class="entries" aria-labelledby="entriesHeading">
       <div class="section-head">
-        <h2>Finished tasks</h2>
+        <h2 id="entriesHeading">Finished tasks</h2>
         <div class="section-head-actions">
-          <select id="entriesRange" aria-label="Show entries from">
+          <label class="visually-hidden" for="entriesRange">Show entries from</label>
+          <select id="entriesRange">
             <option value="today">Today</option>
             <option value="week">This week</option>
             <option value="month">This month</option>
@@ -84,31 +106,18 @@
     <section class="panel no-print">
       <h2>Make an invoice</h2>
       <div class="form-grid">
-        <label>Client
-          <select id="invClient"></select>
-        </label>
-        <label>From
-          <input type="date" id="invFrom">
-        </label>
-        <label>To
-          <input type="date" id="invTo">
-        </label>
-        <label class="check">
-          <input type="checkbox" id="invUnbilledOnly" checked> Only unbilled time
-        </label>
+        <label>Client <select id="invClient"></select></label>
+        <label class="check"><input type="checkbox" id="invUnbilledOnly" checked> Only unbilled time</label>
+        <label>From <input type="date" id="invFrom"></label>
+        <label>To <input type="date" id="invTo"></label>
       </div>
-      <details class="your-details">
-        <summary>Your details (shown on the invoice)</summary>
-        <div class="form-grid">
-          <label>Your name / studio <input type="text" id="setBizName"></label>
-          <label>Email or address <input type="text" id="setBizContact"></label>
-          <label>Currency <input type="text" id="setCurrency" maxlength="3" placeholder="CAD"></label>
-          <label>Tax % <input type="number" id="setTax" min="0" step="0.01" placeholder="13"></label>
-        </div>
-      </details>
+      <p class="hint">Rates come from each project's services (Projects tab). Your name, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
+      <div class="panel-actions">
+        <button id="rebuildInvoiceBtn" class="btn">Rebuild from tracked time</button>
+      </div>
     </section>
 
-    <!-- This block is what gets printed / saved as PDF -->
+    <!-- This block is what gets printed / saved as PDF. Every field is editable. -->
     <article id="invoiceSheet" class="invoice-sheet"></article>
 
     <div class="panel-actions no-print">
@@ -124,11 +133,45 @@
         <h2>Clients &amp; projects</h2>
         <button id="addProjectBtn" class="btn-small">+ New project</button>
       </div>
+      <p class="hint">Each project is billed hourly, as a monthly retainer, or as a flat fee. Inside a project, add services with their own rates (for example Logo design $95/h, Social post pack $400 flat).</p>
       <ul id="projectsList" class="projects-list"></ul>
     </section>
+  </main>
+
+  <!-- ================= SETTINGS VIEW ================= -->
+  <main id="view-settings" class="view">
+    <section class="panel">
+      <h2>Account</h2>
+      <p class="hint">No account needed. Everything is saved on this computer. Signing in to sync between devices and share with a team is planned for later.</p>
+      <div class="panel-actions"><button class="btn" disabled aria-disabled="true">Sign in (coming soon)</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>You / your studio</h2>
+      <p class="hint">Shown at the top of every invoice.</p>
+      <div class="form-grid">
+        <label>Name or studio <input type="text" data-setting="bizName"></label>
+        <label>Email <input type="text" data-setting="bizEmail"></label>
+        <label class="span-2">Address and other details <textarea rows="2" data-setting="bizContact"></textarea></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Money</h2>
+      <div class="form-grid">
+        <label>Currency (3 letters) <input type="text" maxlength="3" placeholder="CAD" data-setting="currency"></label>
+        <label>Default hourly rate for new projects <input type="number" min="0" step="0.01" data-setting="defaultRate" data-number></label>
+        <label>Tax name <input type="text" placeholder="HST" data-setting="taxLabel"></label>
+        <label>Tax % <input type="number" min="0" step="0.01" placeholder="13" data-setting="taxPct" data-number></label>
+        <label>Payment due after (days) <input type="number" min="0" step="1" data-setting="dueDays" data-number></label>
+        <label>Next invoice number <input type="number" min="1" step="1" data-setting="invoiceCounter" data-number></label>
+        <label class="span-2">Invoice notes / payment instructions <textarea rows="3" placeholder="E-transfer to ... Thank you!" data-setting="invoiceNotes"></textarea></label>
+      </div>
+    </section>
+
     <section class="panel">
       <h2>Your data</h2>
-      <p class="hint">Everything is saved in this browser on this computer only. Download a backup now and then.</p>
+      <p class="hint">Download a backup now and then, since everything lives in this browser.</p>
       <div class="panel-actions">
         <button id="exportBtn" class="btn">Download backup</button>
         <label class="btn">Restore backup <input type="file" id="importInput" accept="application/json" hidden></label>
@@ -138,12 +181,28 @@
   </main>
 
   <!-- ================= DIALOGS ================= -->
-  <dialog id="entryDialog">
+  <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
+    <form method="dialog" id="taskForm">
+      <h3 id="taskDialogTitle">Task</h3>
+      <label>Task name <input type="text" name="name" required maxlength="120" placeholder="Logo sketches"></label>
+      <label>Project <select name="projectId"></select></label>
+      <label>Service <select name="serviceId"></select></label>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger" id="removeTaskBtn">Remove tab</button>
+        <span class="spacer"></span>
+        <button value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="entryDialog" aria-labelledby="entryDialogTitle">
     <form method="dialog" id="entryForm">
       <h3 id="entryDialogTitle">Edit entry</h3>
       <p id="entryDialogNote" class="hint" hidden></p>
       <label>Task <input type="text" name="task" required maxlength="120"></label>
       <label>Project <select name="projectId"></select></label>
+      <label>Service <select name="serviceId"></select></label>
       <label>Date <input type="date" name="date" required></label>
       <label>Time spent <input type="text" name="duration" placeholder="1:30 or 90m or 1.5h" required></label>
       <label>Notes <textarea name="notes" rows="2"></textarea></label>
@@ -157,24 +216,37 @@
     </form>
   </dialog>
 
-  <dialog id="projectDialog">
+  <dialog id="projectDialog" aria-labelledby="projectDialogTitle">
     <form method="dialog" id="projectForm">
       <h3 id="projectDialogTitle">Project</h3>
       <label>Project name <input type="text" name="name" required maxlength="80" placeholder="Brand refresh"></label>
       <label>Client <input type="text" name="client" required maxlength="80" placeholder="Acme Co." list="clientSuggestions"></label>
       <datalist id="clientSuggestions"></datalist>
       <label>Colour <input type="color" name="color" value="#7c3aed"></label>
+
       <fieldset>
-        <legend>How do you bill this one?</legend>
-        <label class="check"><input type="radio" name="type" value="hourly" checked> By the hour</label>
-        <label class="check"><input type="radio" name="type" value="retainer"> Monthly retainer</label>
+        <legend>How is this project billed?</legend>
+        <label class="check"><input type="radio" name="billing" value="hourly" checked> By the hour (each service's rate)</label>
+        <label class="check"><input type="radio" name="billing" value="retainer"> Monthly retainer</label>
+        <label class="check"><input type="radio" name="billing" value="flat"> Flat fee for the whole project</label>
       </fieldset>
-      <label>Hourly rate <input type="number" name="rate" min="0" step="0.01" placeholder="85"></label>
-      <div class="retainer-only">
+      <div class="billing-retainer">
         <label>Monthly retainer fee <input type="number" name="retainerFee" min="0" step="0.01" placeholder="2000"></label>
         <label>Hours included per month <input type="number" name="retainerHours" min="0" step="0.25" placeholder="25"></label>
-        <p class="hint">Hours over the included amount are billed at the hourly rate.</p>
+        <p class="hint">Hours over this are billed at each service's hourly rate.</p>
       </div>
+      <div class="billing-flat">
+        <label>Project price <input type="number" name="flatFee" min="0" step="0.01" placeholder="3500"></label>
+        <p class="hint">Time is still tracked and listed on the invoice so the client sees the work.</p>
+      </div>
+
+      <fieldset>
+        <legend>Services &amp; rates</legend>
+        <p class="hint">Hourly services are billed by time tracked. Flat-price services are added once per invoice, on top of any retainer or flat fee.</p>
+        <div id="servicesEditor" class="services-editor"></div>
+        <button type="button" id="addServiceBtn" class="btn-small">+ Add service</button>
+      </fieldset>
+
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="archiveProjectBtn">Archive</button>
         <span class="spacer"></span>
@@ -187,11 +259,15 @@
   <!-- The floating mini timer is built from this template -->
   <template id="miniTemplate">
     <div class="mini">
-      <div class="mini-task" data-mini="task"></div>
-      <div class="mini-time" data-mini="time">00:00:00</div>
+      <div class="mini-task-row">
+        <button class="arrow-btn arrow-small" data-mini="prev" aria-label="Switch to previous task">‹</button>
+        <div class="mini-task" data-mini="task" aria-live="polite"></div>
+        <button class="arrow-btn arrow-small" data-mini="next" aria-label="Switch to next task">›</button>
+      </div>
+      <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
       <div class="mini-controls">
-        <button class="btn-round btn-primary" data-mini="play">▶</button>
-        <button class="btn-round" data-mini="stop">■</button>
+        <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
+        <button class="btn-round" data-mini="stop" aria-label="Stop and save time">■</button>
       </div>
     </div>
   </template>
