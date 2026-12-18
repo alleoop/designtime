@@ -41,17 +41,18 @@
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view is-active timer-layout">
    <div class="col-left">
-    <section class="timer-card" aria-label="Timer">
-      <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-      <label class="visually-hidden" for="taskInput">Task name</label>
-      <input id="taskInput" class="task-input" type="text" placeholder="Untitled task (name it any time)" maxlength="120">
-      <div class="task-meta">
-        <label class="visually-hidden" for="projectSelect">Project</label>
-        <select id="projectSelect" class="pill-select"></select>
-        <label class="visually-hidden" for="serviceSelect">Service</label>
-        <select id="serviceSelect" class="pill-select"></select>
-        <button id="editTaskBtn" class="btn-link">Edit task</button>
+    <section class="timer-card" aria-label="Active task">
+      <div class="card-top">
+        <span></span>
+        <label class="visually-hidden" for="taskInput">Task name</label>
+        <input id="taskInput" class="task-input" type="text" placeholder="Untitled task" maxlength="120">
+        <div class="card-top-right">
+          <button id="editTaskBtn" class="btn-link">Edit</button>
+          <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
+        </div>
       </div>
+
+      <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
 
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
@@ -60,12 +61,19 @@
       <button id="discardBtn" class="btn-link btn-link-muted" hidden>Discard this timer</button>
       <p class="hint" id="timerHint" aria-live="polite"></p>
 
-      <label class="switch-row">
-        <input type="checkbox" id="autoStartToggle" role="switch">
-        <span class="switch-ui" aria-hidden="true"></span>
-        <span>Start timing automatically when I switch tasks</span>
-      </label>
+      <div class="card-bottom">
+        <label class="visually-hidden" for="projectSelect">Project</label>
+        <select id="projectSelect" class="pill-select"></select>
+        <label class="visually-hidden" for="serviceSelect">Service and rate</label>
+        <select id="serviceSelect" class="pill-select"></select>
+      </div>
     </section>
+
+    <label class="switch-row">
+      <input type="checkbox" id="autoStartToggle" role="switch">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span>Start timing automatically when I switch tasks</span>
+    </label>
 
     <!-- Optional session: only shows up when someone asks for it -->
     <p id="sessionInvite" class="session-invite">

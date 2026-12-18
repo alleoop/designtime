@@ -302,6 +302,10 @@ function renderTimerControls() {
   $('#stopBtn').disabled = !hasTimer();
   $('#discardBtn').hidden = !hasTimer();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
+  const dot = $('#liveDot');
+  const state = running ? 'Timer running' : hasTimer() ? 'Timer paused' : 'Timer stopped';
+  dot.className = 'live-dot' + (running ? ' is-running' : hasTimer() ? ' is-paused' : '');
+  dot.setAttribute('aria-label', state); dot.title = state;
   $('#autoStartToggle').checked = !!data.settings.autoStart;
   $('#timerHint').textContent = hintNote || (running ? '' : hasTimer() ? 'Paused.' : '');
   renderTimer();
@@ -480,7 +484,7 @@ $('#removeTaskBtn').addEventListener('click', () => {
   if (data.current.taskId === t.id) data.current.taskId = openTasks()[0]?.id || null;
   $('#taskDialog').close(); save(); renderAll();
 });
-$('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); openTaskDialog(t.id); });
+$('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); renderAll(); openTaskDialog(t.id); });
 
 /* ---------- 4. TIME LOG (finished stretches of work, with billed switches) ---------- */
 

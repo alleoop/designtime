@@ -16,6 +16,7 @@
   --muted: #6b6b7b;
   --line: #e6e6ee;
   --danger: #d93a3a;
+  --live: #16a34a;            /* blinking dot while the timer runs */
   --billed: #16a34a;          /* billed switch when on */
   --unbilled: #e0b341;        /* billed switch when off */
 
@@ -74,7 +75,7 @@ h3 { margin: 0 0 12px; }
 /* ---------- Timer card ---------- */
 .timer-card {
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 22px 16px 16px; text-align: center;
+  padding: 18px 20px 16px; text-align: center;
 }
 /* On/off switch built from a checkbox */
 .switch-row { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 0.85rem; cursor: pointer; justify-content: center; margin: 4px 0 8px; }
@@ -91,16 +92,25 @@ h3 { margin: 0 0 12px; }
   font-variant-numeric: tabular-nums; line-height: 1.05;
 }
 .task-input {
-  display: block; width: 100%; max-width: 360px; margin: 6px auto 0; text-align: center; font-size: 18px; font-weight: 600;
+  display: block; width: 100%; margin: 0; text-align: center; font-size: 18px; font-weight: 600;
   border: 0 !important; border-bottom: 1px dashed var(--line) !important; border-radius: 0 !important; background: transparent !important;
 }
 .task-input:focus { outline: none; border-bottom-color: var(--accent) !important; }
-.task-meta { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+/* Active task card: name on top, Edit + live dot top right, project bottom left, service/rate bottom right */
+.card-top { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(0, 3fr) minmax(60px, 1fr); align-items: center; gap: 8px; margin-bottom: 4px; }
+.card-top-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.card-top-right .btn-link { font-size: 0.85rem; }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
+.live-dot.is-running { background: var(--live); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); animation: blink 1.4s ease-in-out infinite; }
+.live-dot.is-paused { background: #e0b341; }
+@keyframes blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(22,163,74,.45); } 50% { opacity: .45; box-shadow: 0 0 0 6px rgba(22,163,74,0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot.is-running { animation: none; } }
+.card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 .pill-select { border: 0 !important; background: var(--accent-soft) !important; color: var(--accent) !important; border-radius: 999px !important; padding: 4px 10px !important; max-width: 220px; cursor: pointer; font-size: 0.85rem; }
 .controls { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .btn-big { height: 48px; padding: 0 22px; font-size: 1rem; font-weight: 600; gap: 8px; justify-content: center; }
 .btn-link-muted { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
-.switch-row { margin-top: 14px; }
+.timer-card .time-display { margin-top: 6px; }
 .is-paused .time-display { opacity: 0.45; }
 
 /* Two columns when there's room, one column at half screen */
