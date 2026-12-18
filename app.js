@@ -241,12 +241,14 @@ const elapsed = () => taskMs(currentTask());
 const hasTimer = () => elapsed() > 0;
 
 /** The drafts for the project on screen. */
-const projectTasks = () => openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null));
+/** Free flow mode: just work, and pick a client and project for each task later. */
+const freeMode = () => data.settings.mode === 'free';
+const projectTasks = () => (freeMode() ? openTasks() : openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null)));
 const clientTasks = projectTasks; // the mini window shows the same list
 
 /** Adds a task to the to-do list (newest at the top). An empty name becomes "Untitled task". */
 function addTask(name, projectId, serviceId, rate = null) {
-  const p = project(projectId) || project(defaultProjectId());
+  const p = project(projectId) || (freeMode() ? null : project(defaultProjectId()));
   const t = { id: uid(), name: name || 'Untitled task', projectId: p?.id || null, serviceId: serviceId || p?.services[0]?.id || null,
     rate, done: false, archived: false, draftMs: 0, createdAt: Date.now() };
   data.tasks.unshift(t);
@@ -328,7 +330,7 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   const cp = currentProject();
-  $('#timerHint').textContent = running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
+  $('#timerHint').textContent = !freeMode() && running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
   renderTimer();
 }
 $('#taskInput').addEventListener('change', (ev) => {
@@ -340,6 +342,23 @@ $('#taskInput').addEventListener('change', (ev) => {
 $('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 
 /* --- To-do list (drafts) --- */
+function assignHtml(t) {
+  const p = project(t.projectId);
+  const c = p ? clientByName(p.client) : null;
+  const clients = data.clients.filter((x) => !x.archived || x.id === c?.id).sort((a, b) => a.name.localeCompare(b.name));
+  const projects = c ? clientProjects(c).filter((x) => !x.archived || x.id === p?.id) : [];
+  return `<div class="todo-assign">
+    <label><span class="visually-hidden">Client for ${esc(t.name)}</span>
+      <select data-assign-client="${t.id}">
+        <option value="" ${c ? '' : 'selected'}>Pick a client</option>
+        ${clients.map((x) => `<option value="${x.id}" ${x.id === c?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+      </select></label>
+    <label><span class="visually-hidden">Project for ${esc(t.name)}</span>
+      <select data-assign-project="${t.id}" ${c ? '' : 'disabled'}>
+        ${c ? projects.map((x) => `<option value="${x.id}" ${x.id === p?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') : '<option>Then a project</option>'}
+      </select></label>
+  </div>`;
+}
 function todoHtml(t) {
   const on = t.id === data.current.taskId;
   const live = on && isRunning();
@@ -351,6 +370,8 @@ function todoHtml(t) {
     <span class="todo-time" data-todo-time="${t.id}">${short(taskMs(t))}</span>
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(t.name)}">${live ? '❚❚' : '▶'}</button>
     <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
+    <button class="todo-edit todo-remove" data-remove-task="${t.id}" aria-label="Remove ${esc(t.name)}">Remove</button>
+    ${freeMode() ? assignHtml(t) : ''}
   </li>`;
 }
 function renderTodos() {
@@ -379,11 +400,39 @@ $('#todoArea').addEventListener('click', (ev) => {
   const sel = ev.target.closest('[data-select]');
   if (sel) { switchToTask(sel.dataset.select); return; }
   const ed = ev.target.closest('[data-edit-task]');
-  if (ed) openTaskDialog(ed.dataset.editTask);
+  if (ed) { openTaskDialog(ed.dataset.editTask); return; }
+  const rm = ev.target.closest('[data-remove-task]');
+  if (rm) removeTask(rm.dataset.removeTask);
 });
+/** Remove a task from the list (asks first, like the Delete button in the Edit pop-up). */
+function removeTask(id) {
+  const t = task(id);
+  if (!t) return false;
+  const ms = taskMs(t);
+  if (!confirm(`Remove "${t.name}" from your list?${ms > 0 ? ` Its ${short(ms)} of untracked draft time will be lost.` : ''} Time already in the time log is kept.`)) return false;
+  if (t.id === data.current.taskId && isRunning()) pause();
+  t.archived = true;
+  if (data.current.taskId === t.id) data.current.taskId = projectTasks()[0]?.id || null;
+  save(); renderAll();
+  return true;
+}
 $('#todoArea').addEventListener('change', (ev) => {
   const box = ev.target.closest('[data-log]');
   if (box && box.checked) logTask(box.dataset.log);
+  const ac = ev.target.closest('[data-assign-client]');
+  if (ac) {
+    const t = task(ac.dataset.assignClient);
+    const c = client(ac.value);
+    const p = c ? (clientProjects(c).find((x) => !x.archived) || newProjectFor(c)) : null;
+    t.projectId = p?.id || null; t.serviceId = p?.services[0]?.id || null; t.rate = null;
+    save(); renderAll();
+  }
+  const ap = ev.target.closest('[data-assign-project]');
+  if (ap) {
+    const t = task(ap.dataset.assignProject);
+    t.projectId = ap.value; t.serviceId = project(ap.value)?.services[0]?.id || null; t.rate = null;
+    save(); renderAll();
+  }
 });
 $('#logAllBtn').addEventListener('click', logAll);
 
@@ -462,7 +511,7 @@ $('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save
 
 function renderEntries() {
   const cp = currentProject();
-  const list = data.entries.filter((e) => e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
+  const list = data.entries.filter((e) => freeMode() || e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
   const total = list.reduce((s, e) => s + e.durationMs, 0);
   const unbilled = list.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
   $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not billed yet` : '';
@@ -473,7 +522,7 @@ function renderEntries() {
     return `<li class="entry" data-id="${e.id}" style="--task-color:${esc(project(e.projectId)?.color || '#ccc')}">
       <button class="entry-main" data-edit="${e.id}" aria-label="Edit ${esc(e.task)}, ${short(e.durationMs)}">
         <span class="entry-task">${esc(e.task)}</span>
-        <span class="entry-meta">${s ? esc(s.name) + ' · ' : ''}${prettyDate(e.start)}</span>
+        <span class="entry-meta">${freeMode() ? (project(e.projectId) ? esc(project(e.projectId).client) + ' · ' + esc(project(e.projectId).name) : 'No project yet: tap to pick one') + ' · ' : (s ? esc(s.name) + ' · ' : '')}${prettyDate(e.start)}</span>
       </button>
       <span class="entry-time">${short(e.durationMs)}</span>
       <button class="bill-toggle ${e.billed ? 'is-on' : ''}" role="switch" aria-checked="${e.billed}" data-bill="${e.id}"
@@ -656,6 +705,10 @@ function setArrow(btn, open, what) {
 
 let builtClientId = null, builtProjectId = null; // whose details are in the boxes (so typing is never interrupted)
 function renderBars() {
+  const free = freeMode();
+  $$('[data-mode]').forEach((b) => { const on = b.dataset.mode === (free ? 'free' : 'organized'); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  $('#modeHint').textContent = free ? 'Just start working. Pick a client and project for each task later.' : 'Pick a client and project first, then time your tasks.';
+  $('.pick-row').hidden = free;
   const c = currentClient();
   const p = currentProject();
   // client menu
@@ -705,6 +758,11 @@ $('#projectSelect').addEventListener('change', (ev) => {
   if (ev.target.value === '__new') return void newProject();
   if (ev.target.value) pickProject(ev.target.value);
 });
+$$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+  data.settings.mode = b.dataset.mode;
+  if (!isRunning() && !freeMode()) data.current.taskId = projectTasks()[0]?.id || null;
+  save(); renderAll();
+}));
 $('#clientToggle').addEventListener('click', () => { clientOpen = !clientOpen; renderBars(); });
 $('#projectToggle').addEventListener('click', () => { projectOpen = !projectOpen; renderBars(); });
 $('#editRatesBtn').addEventListener('click', () => { const p = currentProject(); if (p) openProjectDialog(p.id); });

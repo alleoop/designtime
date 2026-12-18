@@ -43,6 +43,14 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
+   <!-- Two ways to work: Organized (pick client + project first) or Free flow (sort tasks later) -->
+   <div class="mode-row">
+     <div class="mode-toggle" role="group" aria-label="How do you want to work?">
+       <button type="button" data-mode="organized" aria-pressed="true">Organized</button>
+       <button type="button" data-mode="free" aria-pressed="false">Free flow</button>
+     </div>
+     <span id="modeHint" class="mode-hint"></span>
+   </div>
    <!-- Client and project boxes: pick from the menu, press the arrow to see or edit the details -->
    <div class="pick-row">
     <section class="pick-box" aria-label="Client">

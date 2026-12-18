@@ -447,3 +447,16 @@ li.client-card:hover { outline: none; }
 
 .inv-include { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 .inv-include legend { font-size: 0.85rem; color: var(--muted); padding: 0; margin-bottom: 4px; width: 100%; }
+
+/* Organized / Free flow switch at the top of the Timer page */
+.mode-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mode-toggle { display: inline-flex; background: var(--surface); border-radius: 999px; padding: 4px; box-shadow: var(--shadow); }
+.mode-toggle button { border: 0; background: none; padding: 7px 16px; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.mode-toggle button.is-on { background: var(--accent); color: #fff; }
+.mode-hint { color: var(--muted); font-size: 0.85rem; }
+.pick-row[hidden] { display: none; }
+.todo { flex-wrap: wrap; }
+.todo-remove { color: var(--danger); }
+.todo-assign { flex-basis: 100%; display: flex; gap: 8px; padding-left: 34px; }
+.todo-assign label { flex: 1; min-width: 0; }
+.todo-assign select { width: 100%; font-size: 0.85rem; padding: 4px 8px; }
