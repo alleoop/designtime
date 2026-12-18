@@ -41,12 +41,27 @@
   <main id="view-timer" class="view is-active">
     <section class="timer-card" aria-label="Timer">
 
-      <!-- Task tabs: click one to switch to it and start its timer -->
-      <div class="task-tabs-head">
-        <h2 id="taskTabsLabel">Today's tasks</h2>
-        <button id="addTaskBtn" class="btn-small">+ Task</button>
+      <!-- SESSION: a small group of up to 4 tasks you're juggling right now -->
+      <div class="session" role="group" aria-labelledby="sessionLabel">
+        <div class="session-head">
+          <span id="sessionLabel" class="session-label">Session</span>
+          <label class="visually-hidden" for="sessionName">Session name</label>
+          <input id="sessionName" class="session-name" type="text" maxlength="60" placeholder="Name it (optional)">
+          <span id="sessionTotal" class="session-total" aria-live="off"></span>
+        </div>
+        <div id="taskTabs" class="task-tabs"></div>
+        <div class="session-foot">
+          <button id="addTaskBtn" class="btn-small">+ New task</button>
+          <span id="sessionCount" class="hint-inline"></span>
+          <span class="spacer"></span>
+          <button id="endSessionBtn" class="btn-link btn-link-danger">End session</button>
+        </div>
       </div>
-      <div id="taskTabs" class="task-tabs" role="group" aria-labelledby="taskTabsLabel"></div>
+      <label class="switch-row">
+        <input type="checkbox" id="autoStartToggle" role="switch">
+        <span class="switch-ui" aria-hidden="true"></span>
+        <span>Start the timer when I switch tasks</span>
+      </label>
 
       <div class="timer-row">
         <button id="prevTaskBtn" class="arrow-btn" aria-label="Switch to previous task">‹</button>
@@ -144,6 +159,16 @@
       <h2>Account</h2>
       <p class="hint">No account needed. Everything is saved on this computer. Signing in to sync between devices and share with a team is planned for later.</p>
       <div class="panel-actions"><button class="btn" disabled aria-disabled="true">Sign in (coming soon)</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>Timer</h2>
+      <label class="switch-row">
+        <input type="checkbox" data-setting-bool="autoStart" role="switch">
+        <span class="switch-ui" aria-hidden="true"></span>
+        <span>Start the timer automatically when I switch tasks</span>
+      </label>
+      <p class="hint">When this is off, switching saves the time on the task you leave, then waits for you to press play.</p>
     </section>
 
     <section class="panel">
@@ -273,7 +298,12 @@
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
         <button class="btn-round" data-mini="stop" aria-label="Stop and save time">■</button>
       </div>
-      <div class="mini-tabs" data-mini="tabs" role="group" aria-label="Your tasks"></div>
+      <div class="mini-tabs" data-mini="tabs" role="group" aria-label="Session tasks"></div>
+      <form class="mini-new" data-mini="newform" hidden>
+        <label class="visually-hidden" for="miniNewName">New task name</label>
+        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="New task name" required>
+        <button class="btn-small" type="submit">Add</button>
+      </form>
     </div>
   </template>
 

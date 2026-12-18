@@ -6,7 +6,7 @@ A forgiving time tracker for creative teams. Track what you're working on, jump 
 
 ## What it does
 
-- **Task tabs.** Add the tasks you'll work on today. Click a tab to switch to it and start its timer; the time on the task you left is saved automatically. Each tab shows its name, project and time today.
+- **Sessions.** A session holds up to 4 tasks you're juggling right now, with an optional name and a running total. Click a task to switch to it; the time on the task you left is saved automatically. A toggle decides whether switching also starts the timer (off by default). "End session" clears all tasks after you confirm; logged time is kept.
 - **Big circle timer with arrows.** ‹ and › beside the timer jump to the previous/next task (keyboard: ← →). Space starts and pauses. Click the task name to rename it.
 - **Finished tasks** with a billed / unbilled switch on each one. Click a task to fix its name, project, service, date or time ("1:30", "90m", "1.5h" all work). If a timer ran more than 3 hours you're asked to check it.
 - **Projects** are billed by the hour, as a monthly retainer, or as a flat fee. Each project has its own **services and rates**, hourly or flat price (e.g. Logo design $95/h, Social post pack $400 flat).
