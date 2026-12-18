@@ -105,7 +105,9 @@ h3 { margin: 0 0 12px; }
 .live-dot.is-paused { background: #e0b341; }
 @keyframes blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(22,163,74,.45); } 50% { opacity: .45; box-shadow: 0 0 0 6px rgba(22,163,74,0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot.is-running { animation: none; } }
-.card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 18px; }
+/* each picker sizes to its text but never takes more than half the row */
+.card-bottom .pill-select { width: auto; field-sizing: content; min-width: 0; max-width: calc(50% - 4px); text-overflow: ellipsis; }
 .pill-select { border: 0 !important; background: var(--accent-soft) !important; color: var(--accent) !important; border-radius: 999px !important; padding: 4px 10px !important; max-width: 220px; cursor: pointer; font-size: 0.85rem; }
 .controls { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .btn-big { height: 48px; padding: 0 22px; font-size: 1rem; font-weight: 600; gap: 8px; justify-content: center; }
@@ -153,7 +155,6 @@ body:has(#view-timer.is-active) { max-width: 1040px; }
 .todo-meta { font-size: 0.78rem; color: var(--muted); }
 .todo.is-done .todo-name { text-decoration: line-through; color: var(--muted); }
 .todo-play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer; flex: none; font-size: 12px; }
-.todo-play.is-running { background: var(--text); }
 .todo-edit { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; text-decoration: underline; flex: none; }
 .done-wrap { margin-top: 12px; }
 .done-wrap summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
@@ -304,6 +305,7 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
   .time-display { font-size: 48px; }
   .form-grid { grid-template-columns: 1fr; }
   .tab { padding: 6px 8px; }
+  .topbar { flex-wrap: wrap; }
   .service-row { grid-template-columns: 1fr 1fr; }
   .inv-head { flex-direction: column; }
   .inv-from, .inv-billto { width: 100%; max-width: none; }

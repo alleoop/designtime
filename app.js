@@ -169,14 +169,22 @@ const activeProjects = () => data.projects.filter((p) => !p.archived);
 const openTasks = () => data.tasks.filter((t) => !t.archived && !t.done);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function projectOptions(selectedId, includeArchived = false) {
-  return data.projects.filter((p) => includeArchived || !p.archived || p.id === selectedId)
-    .map((p) => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)} · ${esc(p.client)}</option>`).join('');
+/** Short money for tight spots: "$75" instead of "CA$75.00". */
+function moneyShort(n) {
+  const cur = (data.settings.currency || 'CAD').toUpperCase();
+  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', maximumFractionDigits: Number.isInteger(+n) ? 0 : 2 }).format(n || 0); }
+  catch { return money(n); }
 }
-function serviceOptions(projectId, selectedId) {
+// compact: true gives shorter labels for the small pickers on the timer card (full names stay in the dialogs).
+function projectOptions(selectedId, includeArchived = false, compact = false) {
+  return data.projects.filter((p) => includeArchived || !p.archived || p.id === selectedId)
+    .map((p) => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}${compact ? '' : ' · ' + esc(p.client)}</option>`).join('');
+}
+function serviceOptions(projectId, selectedId, compact = false) {
   const p = project(projectId);
   if (!p) return '<option value="">No services</option>';
-  return p.services.map((s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name)} · ${s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h'}</option>`).join('');
+  const price = (s) => compact ? `${moneyShort(s.amount)}${s.type === 'flat' ? ' flat' : '/h'}` : (s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h');
+  return p.services.map((s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name)} · ${price(s)}</option>`).join('');
 }
 
 /* ---------- 3. TO-DO LIST & TIMER ---------- */
@@ -296,8 +304,10 @@ function renderTimerControls() {
   const t = currentTask();
   const running = isRunning();
   if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
-  $('#projectSelect').innerHTML = projectOptions(t ? t.projectId : activeProjects()[0]?.id) || '<option value="">No projects yet</option>';
-  $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null);
+  $('#projectSelect').innerHTML = projectOptions(t ? t.projectId : activeProjects()[0]?.id, false, true) || '<option value="">No projects yet</option>';
+  $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null, true);
+  const p = project($('#projectSelect').value);
+  $('#projectSelect').title = p ? `${p.name} · ${p.client}` : ''; // full name on hover
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
   $('#stopBtn').disabled = !hasTimer();
   $('#discardBtn').hidden = !hasTimer();
@@ -334,14 +344,13 @@ $('#autoStartToggle').addEventListener('change', (ev) => { data.settings.autoSta
 function todoHtml(t) {
   const p = project(t.projectId);
   const on = t.id === data.current.taskId;
-  const runningHere = on && isRunning();
   return `<li class="todo ${on ? 'is-current' : ''} ${t.done ? 'is-done' : ''}" style="--task-color:${p ? esc(p.color) : '#ccc'}">
     <input type="checkbox" class="todo-check" data-done="${t.id}" ${t.done ? 'checked' : ''} aria-label="Mark ${esc(t.name)} as done">
     <button class="todo-main" data-select="${t.id}" aria-label="${esc(t.name)}${on ? ', selected' : ''}. ${data.settings.autoStart ? 'Switch and start' : 'Switch to this task'}">
       <span class="todo-name">${esc(t.name)}</span>
       <span class="todo-meta">${p ? esc(p.name) : 'No project'} · <span data-todo-time="${t.id}">${short(todayMs(t.id))}</span> today</span>
     </button>
-    ${t.done ? '' : `<button class="todo-play ${runningHere ? 'is-running' : ''}" data-play="${t.id}" aria-label="${runningHere ? 'Pause' : 'Start timing'} ${esc(t.name)}">${runningHere ? '❚❚' : '▶'}</button>`}
+    ${t.done || on ? '' : `<button class="todo-play" data-play="${t.id}" aria-label="Start timing ${esc(t.name)}">▶</button>`}
     <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
   </li>`;
 }
