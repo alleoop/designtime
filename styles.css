@@ -431,3 +431,16 @@ li.client-card:hover { outline: none; }
 .logged { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, #eee); }
 .logged .section-head { margin-bottom: 4px; }
 .btn-invoice { width: 100%; margin-top: 12px; }
+
+/* Client list cards that open up */
+.client-card.is-open { grid-column: 1 / -1; }
+.client-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.client-card-head:hover .client-name { color: var(--accent); text-decoration: underline; }
+.arrow-mini { color: var(--muted); }
+.card-projects { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.card-project { display: grid; gap: 4px; padding: 10px 12px; border-left: 4px solid var(--task-color); background: var(--bg, #f6f5fa); border-radius: 10px; }
+.card-project-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+.billed-note { background: var(--accent-soft); padding: 10px 14px; border-radius: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.billed-note[hidden] { display: none; }
+.tab { white-space: nowrap; }

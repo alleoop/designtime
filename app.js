@@ -767,21 +767,47 @@ $('#projectInfo').addEventListener('click', (ev) => {
 });
 
 /* --- Clients tab: an archive of everyone you've worked with --- */
+const openCards = new Set(); // client cards that are opened up to show their projects
+function clientProjectsHtml(x) {
+  const projects = clientProjects(x).sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name));
+  if (!projects.length) return '<p class="hint">No projects yet.</p>';
+  return `<ul class="card-projects">${projects.map((p) => {
+    const es = data.entries.filter((e) => e.projectId === p.id);
+    const ms = es.reduce((s, e) => s + e.durationMs, 0);
+    const unbilled = es.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
+    const links = (p.links || []).filter((l) => safeUrl(l.url));
+    return `<li class="card-project" style="--task-color:${esc(p.color)}">
+      <div class="card-project-head">
+        <span class="entry-task">${esc(p.name)}${p.archived ? ' <span class="entry-meta">· finished</span>' : ''}</span>
+        ${!x.archived && !p.archived ? `<button class="btn-small" data-work-project="${p.id}">Start working</button>` : ''}
+      </div>
+      <span class="entry-meta">${BILLING_LABEL[p.billing]} · ${short(ms)} tracked${unbilled ? ` · ${short(unbilled)} not billed yet` : ''}</span>
+      ${p.brief ? `<p class="brief">${esc(p.brief)}</p>` : ''}
+      ${links.length ? `<ul class="link-list">${links.map((l) => `<li><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a></li>`).join('')}</ul>` : ''}
+      ${p.notes ? `<p class="entry-meta">${esc(p.notes)}</p>` : ''}
+    </li>`;
+  }).join('')}</ul>`;
+}
 function clientCardHtml(x) {
   const entries = clientEntries(x);
   const unbilled = entries.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
   const total = entries.reduce((s, e) => s + e.durationMs, 0);
   const projects = clientProjects(x);
   const last = entries.reduce((m, e) => Math.max(m, e.start), 0);
-  return `<li class="client-card">
-    <span class="client-name">${esc(x.name)}</span>
+  const open = openCards.has(x.id);
+  return `<li class="client-card ${open ? 'is-open' : ''}">
+    <button class="client-card-head" data-toggle-card="${x.id}" aria-expanded="${open}">
+      <span class="client-name">${esc(x.name)}</span>
+      <span class="arrow-mini" aria-hidden="true">${open ? '▴' : '▾'}</span>
+    </button>
     <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
     <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
     <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${unbilled ? short(unbilled) + ' not billed yet' : 'All billed'}</span>
+    ${open ? clientProjectsHtml(x) : ''}
     <span class="card-actions">
       ${x.archived
         ? `<button class="btn-small" data-restore-client="${x.id}">Restore</button>`
-        : `<button class="btn-small btn-primary-small" data-open-client="${x.id}">Open in Timer</button>
+        : `<button class="btn-small btn-primary-small" data-open-client="${x.id}">Start working</button>
            <button class="btn-link btn-link-muted" data-archive-client="${x.id}">Archive</button>`}
     </span>
   </li>`;
@@ -797,6 +823,18 @@ function renderClients() {
   $('#archivedClientsList').innerHTML = archived.map(clientCardHtml).join('');
 }
 $('#view-clients').addEventListener('click', (ev) => {
+  const tg = ev.target.closest('[data-toggle-card]');
+  if (tg) {
+    const id = tg.dataset.toggleCard;
+    if (openCards.has(id)) openCards.delete(id); else openCards.add(id);
+    renderClients(); $(`[data-toggle-card="${id}"]`)?.focus(); return;
+  }
+  const wp = ev.target.closest('[data-work-project]');
+  if (wp) {
+    const p = project(wp.dataset.workProject);
+    data.settings.clientId = clientByName(p.client)?.id || null;
+    pickProject(p.id); showView('timer'); return;
+  }
   const o = ev.target.closest('[data-open-client]');
   if (o) { pickClient(o.dataset.openClient); showView('timer'); return; }
   const a = ev.target.closest('[data-archive-client]');
@@ -949,10 +987,9 @@ function invoiceEntries() {
   const client = $('#invClient').value;
   const from = $('#invFrom').value ? fromDateInput($('#invFrom').value).setHours(0, 0, 0, 0) : 0;
   const to = $('#invTo').value ? fromDateInput($('#invTo').value).setHours(23, 59, 59, 999) : Infinity;
-  const unbilledOnly = $('#invUnbilledOnly').checked;
   return data.entries.filter((e) => {
     const p = project(e.projectId);
-    return p && p.client === client && e.start >= from && e.start <= to && (!unbilledOnly || !e.billed);
+    return p && p.client === client && e.start >= from && e.start <= to && !e.billed;
   });
 }
 
@@ -1100,7 +1137,8 @@ function renderInvoice() {
       <tr class="grand"><td>Total</td><td class="num" data-total="total">${money(t.total)}</td></tr>
     </table>
     <label class="inv-notes">Notes <textarea class="inv-field" data-inv="notes" rows="3" placeholder="Payment instructions, thank-you note...">${esc(inv.notes)}</textarea></label>`;
-  $('#markBilledBtn').disabled = !inv.entryIds.length;
+  $('#rebuildInvoiceBtn').hidden = !inv.edited;
+  $('#printInvoiceBtn').disabled = !inv.lines.length;
 }
 
 function refreshInvoiceTotals() {
@@ -1122,7 +1160,7 @@ $('#invoiceSheet').addEventListener('input', (ev) => {
     const amt = $('[data-amount]', row);
     if (amt) amt.textContent = money((+l.qty || 0) * (+l.rate || 0));
   }
-  inv.edited = true;
+  inv.edited = true; $('#rebuildInvoiceBtn').hidden = false;
   refreshInvoiceTotals(); save();
 });
 $('#invoiceSheet').addEventListener('click', (ev) => {
@@ -1138,19 +1176,38 @@ $('#invoiceSheet').addEventListener('click', (ev) => {
 });
 
 function maybeRebuild() {
-  if (data.invoice?.edited && !confirm('Rebuild the invoice from tracked time? Your edits to this invoice will be replaced.')) return;
+  if (data.invoice?.edited && !data.invoice.sent && !confirm('Undo your edits and fill the invoice from your tracked time again?')) return;
+  $('#billedNote').hidden = true;
   buildInvoice(); renderInvoice();
 }
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
-['#invClient', '#invFrom', '#invTo', '#invUnbilledOnly', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
+['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
 $('#rebuildInvoiceBtn').addEventListener('click', maybeRebuild);
-$('#printInvoiceBtn').addEventListener('click', () => window.print());
-$('#markBilledBtn').addEventListener('click', () => {
-  const ids = data.invoice?.entryIds || [];
-  if (!ids.length || !confirm(`Mark ${ids.length} time entries as billed and move to the next invoice number?`)) return;
-  data.entries.forEach((e) => { if (ids.includes(e.id)) e.billed = true; });
+// Save as PDF / Print: afterwards the time on this invoice counts as billed (with an Undo), so it's never billed twice.
+let lastBilled = null;
+$('#printInvoiceBtn').addEventListener('click', () => {
+  const inv = data.invoice;
+  if (!inv) return;
+  window.print();
+  if (inv.sent) return; // printing the same invoice again doesn't bill anything twice
+  const ids = inv.entryIds.filter((id) => data.entries.find((x) => x.id === id && !x.billed));
+  lastBilled = { ids, counter: data.settings.invoiceCounter, invoice: inv };
+  data.entries.forEach((x) => { if (ids.includes(x.id)) x.billed = true; });
   data.settings.invoiceCounter = (+data.settings.invoiceCounter || 1) + 1;
-  data.invoice = null;
+  inv.sent = true;
+  save(); renderAll();
+  const ms = data.entries.filter((x) => ids.includes(x.id)).reduce((s2, x) => s2 + x.durationMs, 0);
+  $('#billedNoteText').textContent = ids.length ? `Done. ${short(ms)} for ${inv.client} is now marked as billed.` : 'Done.';
+  $('#billedNote').hidden = !ids.length;
+});
+$('#undoBilledBtn').addEventListener('click', () => {
+  if (!lastBilled) return;
+  data.entries.forEach((x) => { if (lastBilled.ids.includes(x.id)) x.billed = false; });
+  data.settings.invoiceCounter = lastBilled.counter;
+  lastBilled.invoice.sent = false;
+  data.invoice = lastBilled.invoice;
+  lastBilled = null;
+  $('#billedNote').hidden = true;
   save(); renderAll();
 });
 
@@ -1285,6 +1342,8 @@ function renderMini() {
 /* ---------- 9. START-UP ---------- */
 
 function showView(name) {
+  // leaving the invoice builder after saving an invoice: the next visit starts a fresh one
+  if (name !== 'invoice' && data.invoice?.sent) { data.invoice = null; lastBilled = null; $('#billedNote').hidden = true; }
   $$('.tab').forEach((t) => {
     const on = t.dataset.view === name;
     t.classList.toggle('is-active', on);
