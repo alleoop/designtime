@@ -100,9 +100,8 @@ h3 { margin: 0 0 12px; }
 .card-top { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(0, 3fr) minmax(60px, 1fr); align-items: center; gap: 8px; margin-bottom: 4px; }
 .card-top-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .card-top-right .btn-link { font-size: 0.85rem; }
-.live-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
-.live-dot.is-running { background: var(--live); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); animation: blink 1.4s ease-in-out infinite; }
-.live-dot.is-paused { background: #e0b341; }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: none; } /* only shows while timing */
+.live-dot.is-running { display: block; background: var(--live); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); animation: blink 1.4s ease-in-out infinite; }
 @keyframes blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(22,163,74,.45); } 50% { opacity: .45; box-shadow: 0 0 0 6px rgba(22,163,74,0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot.is-running { animation: none; } }
 .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 18px; }
