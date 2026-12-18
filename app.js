@@ -518,7 +518,6 @@ function renderEntries() {
         <span class="bill-track" aria-hidden="true"><span class="bill-knob"></span></span>
         <span class="bill-text" aria-hidden="true">${e.billed ? 'Billed' : 'Unbilled'}</span>
       </button>
-      <button class="resume-btn" data-resume="${e.id}" aria-label="Work on ${esc(e.task)} again">▶</button>
     </li>`;
   }).join('');
 }
