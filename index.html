@@ -43,37 +43,48 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-   <section class="client-bar" aria-label="Client">
-    <div class="client-bar-row">
-      <label for="clientSelect" class="client-bar-label">Client</label>
-      <select id="clientSelect" class="client-select"></select>
-      <button type="button" id="clientInfoToggle" class="btn-link" aria-controls="clientInfo" aria-expanded="true">Hide brief &amp; links</button>
-      <span id="clientSummary" class="client-summary"></span>
-    </div>
-    <div id="clientInfo" class="client-info">
-      <div class="client-info-col">
-        <label class="field-title">Client name
-          <input id="cName" type="text" data-field="name" maxlength="80" placeholder="Northwind Co." autocomplete="off"></label>
+   <!-- Client and project boxes: pick from the menu, press the arrow to see or edit the details -->
+   <div class="pick-row">
+    <section class="pick-box" aria-label="Client">
+      <div class="pick-head">
+        <label for="clientSelect" class="pick-label">Client</label>
+        <select id="clientSelect" class="pick-select"></select>
+        <button type="button" id="clientToggle" class="arrow-btn" aria-controls="clientInfo" aria-expanded="false" aria-label="Show client profile"><span aria-hidden="true">▾</span></button>
+      </div>
+      <p id="clientSummary" class="pick-summary"></p>
+      <div id="clientInfo" class="pick-info" hidden>
+        <label class="field-title">Client name <input id="cName" type="text" data-cfield="name" maxlength="80" placeholder="Northwind Co." autocomplete="off"></label>
         <p id="cNameMsg" class="field-msg" role="status"></p>
-        <div class="client-contact">
-          <label class="field-title">Contact person <input type="text" data-field="contactName" maxlength="80" placeholder="Sam Lee"></label>
-          <label class="field-title">Email <input type="email" data-field="email" maxlength="120" placeholder="sam@northwind.co"></label>
-        </div>
+        <label class="field-title">Contact person <input type="text" data-cfield="contactName" maxlength="80" placeholder="Sam Lee"></label>
+        <label class="field-title">Email <input type="email" data-cfield="email" maxlength="120" placeholder="sam@northwind.co"></label>
+        <p class="hint">Saves as you type.</p>
+      </div>
+    </section>
+
+    <section class="pick-box" aria-label="Project">
+      <div class="pick-head">
+        <label for="projectSelect" class="pick-label">Project</label>
+        <select id="projectSelect" class="pick-select"></select>
+        <button type="button" id="projectToggle" class="arrow-btn" aria-controls="projectInfo" aria-expanded="false" aria-label="Show project brief and links"><span aria-hidden="true">▾</span></button>
+      </div>
+      <p id="projectSummary" class="pick-summary"></p>
+      <div id="projectInfo" class="pick-info" hidden>
+        <label class="field-title">Project name <input id="pName" type="text" data-pfield="name" maxlength="80" placeholder="Brand refresh" autocomplete="off"></label>
         <label class="field-title">What they're asking for
-          <textarea data-field="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
-      </div>
-      <div class="client-info-col">
+          <textarea data-pfield="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
         <span class="field-title">Links &amp; files</span>
-        <div id="clientLinks" class="links-editor"></div>
+        <div id="projectLinks" class="links-editor"></div>
         <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
-        <label class="field-title">Notes
-          <textarea data-field="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
-        <p class="hint">Everything here saves as you type.</p>
+        <label class="field-title">Notes <textarea data-pfield="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
+        <p class="pick-billing"><span id="projectBilling"></span> <button type="button" id="editRatesBtn" class="btn-link">Edit rates</button></p>
+        <p class="hint">Saves as you type.</p>
       </div>
-    </div>
-   </section>
+    </section>
+   </div>
+
    <div class="col-left">
-    <section class="timer-card" aria-label="Active task">
+    <section class="timer-card" aria-labelledby="activeTaskHeading">
+      <h2 id="activeTaskHeading" class="box-title">Active task</h2>
       <div class="card-top">
         <span></span>
         <label class="visually-hidden" for="taskInput">Task name</label>
@@ -83,49 +94,12 @@
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
         </div>
       </div>
-
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
-        <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">■</span> Stop &amp; save</button>
+        <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">✓</span> Log it</button>
       </div>
-      <button id="discardBtn" class="btn-link btn-link-muted" hidden>Discard this timer</button>
-      <button type="button" class="btn-link btn-link-muted" data-reset>Start fresh (clear timer &amp; tasks)</button>
       <p class="hint" id="timerHint" aria-live="polite"></p>
-
-      <div class="card-bottom">
-        <label class="visually-hidden" for="projectSelect">Project</label>
-        <select id="projectSelect" class="pill-select"></select>
-        <label class="visually-hidden" for="serviceSelect">Service and rate</label>
-        <select id="serviceSelect" class="pill-select"></select>
-      </div>
-    </section>
-
-    <label class="switch-row">
-      <input type="checkbox" id="autoStartToggle" role="switch">
-      <span class="switch-ui" aria-hidden="true"></span>
-      <span>Start timing automatically when I switch tasks</span>
-    </label>
-
-    <!-- Optional session: only shows up when someone asks for it -->
-    <p id="sessionInvite" class="session-invite">
-      Working on different things at the same time?
-      <button id="startSessionBtn" class="btn-link">Start a session</button>
-    </p>
-    <section id="sessionBox" class="session" aria-labelledby="sessionLabel" hidden>
-      <div class="session-head">
-        <span id="sessionLabel" class="session-label">Session</span>
-        <label class="visually-hidden" for="sessionName">Session name</label>
-        <input id="sessionName" class="session-name" type="text" maxlength="60" placeholder="Name it (optional)">
-        <span id="sessionTotal" class="session-total"></span>
-      </div>
-      <div id="sessionChips" class="chips" role="group" aria-label="Session tasks"></div>
-      <div class="session-foot">
-        <button id="editSessionBtn" class="btn-link">Change tasks</button>
-        <span class="spacer"></span>
-        <button id="endSessionBtn" class="btn-link btn-link-danger">End session</button>
-      </div>
     </section>
    </div>
 
@@ -140,31 +114,20 @@
       </form>
       <div id="todoArea">
         <ul id="todoList" class="todo-list"></ul>
-        <p id="todoEmpty" class="empty">Your list is empty. Add the tasks you've been given, or just press Start and name it later.</p>
-        <details id="doneWrap" class="done-wrap" hidden>
-          <summary>Completed (<span id="doneCount">0</span>)</summary>
-          <ul id="doneList" class="todo-list"></ul>
-        </details>
+        <p id="todoEmpty" class="empty">No tasks yet. Add what you're working on, or just press Start and name it later.</p>
       </div>
-    </section>
+      <button id="logAllBtn" class="btn btn-log-all" hidden>✓ Log all to time log</button>
 
-    <section class="entries" aria-labelledby="entriesHeading">
-      <div class="section-head">
-        <h2 id="entriesHeading">Time log</h2>
-        <div class="section-head-actions">
-          <label class="visually-hidden" for="entriesRange">Show entries from</label>
-          <select id="entriesRange">
-            <option value="today">Today</option>
-            <option value="week">This week</option>
-            <option value="month">This month</option>
-            <option value="all">All</option>
-          </select>
+      <div class="logged">
+        <div class="section-head">
+          <h2 id="entriesHeading">Time logged</h2>
           <button id="addManualBtn" class="btn-small">+ Add time</button>
         </div>
+        <p class="totals" id="entriesTotals"></p>
+        <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
+        <p id="entriesEmpty" class="empty">Nothing logged yet. Tick a task when it's done and its time lands here.</p>
+        <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
-      <p class="totals" id="entriesTotals"></p>
-      <ul id="entriesList" class="entries-list"></ul>
-      <p id="entriesEmpty" class="empty">Nothing logged yet. Time you track shows up here.</p>
     </section>
    </div>
   </main>
@@ -239,15 +202,6 @@
       <div class="panel-actions"><button class="btn" disabled aria-disabled="true">Sign in (coming soon)</button></div>
     </section>
 
-    <section class="panel">
-      <h2>Timer</h2>
-      <label class="switch-row">
-        <input type="checkbox" data-setting-bool="autoStart" role="switch">
-        <span class="switch-ui" aria-hidden="true"></span>
-        <span>Start the timer automatically when I switch tasks</span>
-      </label>
-      <p class="hint">When this is off, switching saves the time on the task you leave, then waits for you to press play.</p>
-    </section>
 
     <section class="panel">
       <h2>You / your studio</h2>
@@ -284,33 +238,7 @@
   </main>
 
   <!-- ================= DIALOGS ================= -->
-  <dialog id="resetDialog" aria-labelledby="resetTitle">
-    <form method="dialog" id="resetForm">
-      <h3 id="resetTitle">Start fresh?</h3>
-      <p>This clears the timer, your to-do list and the session, so you can begin again.</p>
-      <p class="hint">Time you already saved stays in your time log, unless you tick the box below.</p>
-      <label class="check"><input type="checkbox" name="alsoLog"> Also delete unbilled time from the time log</label>
-      <div class="dialog-actions">
-        <span class="spacer"></span>
-        <button value="cancel" class="btn">Cancel</button>
-        <button value="reset" class="btn btn-primary">Start fresh</button>
-      </div>
-    </form>
-  </dialog>
 
-  <dialog id="sessionDialog" aria-labelledby="sessionDialogTitle">
-    <form method="dialog" id="sessionForm">
-      <h3 id="sessionDialogTitle">Pick up to 4 tasks for this session</h3>
-      <p class="hint">They show up as quick buttons here and in the floating mini timer.</p>
-      <div id="sessionPickList" class="pick-list"></div>
-      <p id="sessionPickCount" class="hint"></p>
-      <div class="dialog-actions">
-        <span class="spacer"></span>
-        <button value="cancel" class="btn" formnovalidate>Cancel</button>
-        <button value="save" class="btn btn-primary">Save</button>
-      </div>
-    </form>
-  </dialog>
 
   <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
     <form method="dialog" id="taskForm">
@@ -416,7 +344,7 @@
       <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
       <div class="mini-controls">
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
-        <button class="btn-round" data-mini="stop" aria-label="Stop and save time">■</button>
+        <button class="btn-round" data-mini="stop" aria-label="Log this task to the time log">✓</button>
       </div>
       <ul class="mini-list" data-mini="list" aria-label="Your tasks: press one to time it"></ul>
       <form class="mini-new" data-mini="newform">
