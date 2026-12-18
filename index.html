@@ -15,7 +15,7 @@
   <!--
     HOW THIS PAGE IS ORGANISED
     1. Top bar: app name, tabs, pop-out / install / settings buttons
-    2. "Timer" view: task tabs, big circle timer with arrows, finished tasks list
+    2. "Timer" view: big timer + controls, optional session, to-do list, time log
     3. "Invoice" view: pick a client, then edit the invoice however you like
     4. "Projects" view: clients/projects, how each is billed, and its services & rates
     5. "Settings" view: your details, money defaults, account (coming later), backups
@@ -38,67 +38,78 @@
   </header>
 
   <!-- ================= TIMER VIEW ================= -->
-  <main id="view-timer" class="view is-active">
+  <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
+  <main id="view-timer" class="view is-active timer-layout">
+   <div class="col-left">
     <section class="timer-card" aria-label="Timer">
-
-      <!-- SESSION: a small group of up to 4 tasks you're juggling right now -->
-      <div class="session" role="group" aria-labelledby="sessionLabel">
-        <div class="session-head">
-          <span id="sessionLabel" class="session-label">Session</span>
-          <label class="visually-hidden" for="sessionName">Session name</label>
-          <input id="sessionName" class="session-name" type="text" maxlength="60" placeholder="Name it (optional)">
-          <span id="sessionTotal" class="session-total" aria-live="off"></span>
-        </div>
-        <div id="taskTabs" class="task-tabs"></div>
-        <div class="session-foot">
-          <button id="addTaskBtn" class="btn-small">+ New task</button>
-          <span id="sessionCount" class="hint-inline"></span>
-          <span class="spacer"></span>
-          <button id="endSessionBtn" class="btn-link btn-link-danger">End session</button>
-        </div>
-      </div>
-      <label class="switch-row">
-        <input type="checkbox" id="autoStartToggle" role="switch">
-        <span class="switch-ui" aria-hidden="true"></span>
-        <span>Start the timer when I switch tasks</span>
-      </label>
-
-      <div class="timer-row">
-        <button id="prevTaskBtn" class="arrow-btn" aria-label="Switch to previous task">‹</button>
-        <div class="ring-wrap">
-          <!-- The ring fills up once every hour. -->
-          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="ring-track" cx="100" cy="100" r="88"></circle>
-            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="88"></circle>
-          </svg>
-          <div class="ring-center">
-            <label class="visually-hidden" for="taskInput">Task name</label>
-            <input id="taskInput" class="task-input" type="text" placeholder="Name your task" maxlength="120">
-            <div id="timeDisplay" class="time-display" role="timer" aria-live="off">00:00:00</div>
-            <label class="visually-hidden" for="projectSelect">Project</label>
-            <select id="projectSelect" class="project-select"></select>
-          </div>
-        </div>
-        <button id="nextTaskBtn" class="arrow-btn" aria-label="Switch to next task">›</button>
-      </div>
-
-      <div class="service-line">
-        <label for="serviceSelect">Service</label>
-        <select id="serviceSelect"></select>
+      <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
+      <label class="visually-hidden" for="taskInput">Task name</label>
+      <input id="taskInput" class="task-input" type="text" placeholder="Untitled task (name it any time)" maxlength="120">
+      <div class="task-meta">
+        <label class="visually-hidden" for="projectSelect">Project</label>
+        <select id="projectSelect" class="pill-select"></select>
+        <label class="visually-hidden" for="serviceSelect">Service</label>
+        <select id="serviceSelect" class="pill-select"></select>
         <button id="editTaskBtn" class="btn-link">Edit task</button>
       </div>
 
       <div class="controls">
-        <button id="playBtn" class="btn-round btn-primary" aria-label="Start timer">▶</button>
-        <button id="stopBtn" class="btn-round" aria-label="Stop and save time" disabled>■</button>
-        <button id="discardBtn" class="btn-round btn-quiet" aria-label="Throw this timer away" disabled>✕</button>
+        <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
+        <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">■</span> Stop &amp; save</button>
       </div>
+      <button id="discardBtn" class="btn-link btn-link-muted" hidden>Discard this timer</button>
       <p class="hint" id="timerHint" aria-live="polite"></p>
+
+      <label class="switch-row">
+        <input type="checkbox" id="autoStartToggle" role="switch">
+        <span class="switch-ui" aria-hidden="true"></span>
+        <span>Start timing automatically when I switch tasks</span>
+      </label>
+    </section>
+
+    <!-- Optional session: only shows up when someone asks for it -->
+    <p id="sessionInvite" class="session-invite">
+      Working on different things at the same time?
+      <button id="startSessionBtn" class="btn-link">Start a session</button>
+    </p>
+    <section id="sessionBox" class="session" aria-labelledby="sessionLabel" hidden>
+      <div class="session-head">
+        <span id="sessionLabel" class="session-label">Session</span>
+        <label class="visually-hidden" for="sessionName">Session name</label>
+        <input id="sessionName" class="session-name" type="text" maxlength="60" placeholder="Name it (optional)">
+        <span id="sessionTotal" class="session-total"></span>
+      </div>
+      <div id="sessionChips" class="chips" role="group" aria-label="Session tasks"></div>
+      <div class="session-foot">
+        <button id="editSessionBtn" class="btn-link">Change tasks</button>
+        <span class="spacer"></span>
+        <button id="endSessionBtn" class="btn-link btn-link-danger">End session</button>
+      </div>
+    </section>
+   </div>
+
+   <div class="col-right">
+    <section class="todo-panel" aria-labelledby="todoHeading">
+      <h2 id="todoHeading">To-do</h2>
+      <form id="newTaskForm" class="new-task">
+        <label class="visually-hidden" for="newTaskInput">Add a task</label>
+        <span class="new-task-plus" aria-hidden="true">+</span>
+        <input id="newTaskInput" type="text" maxlength="120" placeholder="Add a task" autocomplete="off">
+        <button class="btn-small" type="submit">Add</button>
+      </form>
+      <div id="todoArea">
+        <ul id="todoList" class="todo-list"></ul>
+        <p id="todoEmpty" class="empty">Your list is empty. Add the tasks you've been given, or just press Start and name it later.</p>
+        <details id="doneWrap" class="done-wrap" hidden>
+          <summary>Completed (<span id="doneCount">0</span>)</summary>
+          <ul id="doneList" class="todo-list"></ul>
+        </details>
+      </div>
     </section>
 
     <section class="entries" aria-labelledby="entriesHeading">
       <div class="section-head">
-        <h2 id="entriesHeading">Finished tasks</h2>
+        <h2 id="entriesHeading">Time log</h2>
         <div class="section-head-actions">
           <label class="visually-hidden" for="entriesRange">Show entries from</label>
           <select id="entriesRange">
@@ -112,8 +123,9 @@
       </div>
       <p class="totals" id="entriesTotals"></p>
       <ul id="entriesList" class="entries-list"></ul>
-      <p id="entriesEmpty" class="empty">Nothing logged yet. Finished tasks show up here.</p>
+      <p id="entriesEmpty" class="empty">Nothing logged yet. Time you track shows up here.</p>
     </section>
+   </div>
   </main>
 
   <!-- ================= INVOICE VIEW ================= -->
@@ -206,6 +218,20 @@
   </main>
 
   <!-- ================= DIALOGS ================= -->
+  <dialog id="sessionDialog" aria-labelledby="sessionDialogTitle">
+    <form method="dialog" id="sessionForm">
+      <h3 id="sessionDialogTitle">Pick up to 4 tasks for this session</h3>
+      <p class="hint">They show up as quick buttons here and in the floating mini timer.</p>
+      <div id="sessionPickList" class="pick-list"></div>
+      <p id="sessionPickCount" class="hint"></p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
     <form method="dialog" id="taskForm">
       <h3 id="taskDialogTitle">Task</h3>
@@ -216,7 +242,7 @@
         <input type="number" name="rate" min="0" step="0.01"></label>
       <p class="hint">Starts at the service's rate. Change it to charge this task differently. To change it for every task, edit the service in Projects.</p>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-danger" id="removeTaskBtn">Remove tab</button>
+        <button type="button" class="btn btn-danger" id="removeTaskBtn">Delete task</button>
         <span class="spacer"></span>
         <button value="cancel" class="btn" formnovalidate>Cancel</button>
         <button value="save" class="btn btn-primary">Save</button>
@@ -288,22 +314,23 @@
   <!-- The floating mini timer is built from this template -->
   <template id="miniTemplate">
     <div class="mini">
-      <div class="mini-task-row">
-        <button class="arrow-btn arrow-small" data-mini="prev" aria-label="Switch to previous task">‹</button>
-        <div class="mini-task" data-mini="task" aria-live="polite"></div>
-        <button class="arrow-btn arrow-small" data-mini="next" aria-label="Switch to next task">›</button>
-      </div>
+      <div class="mini-task" data-mini="task" aria-live="polite"></div>
       <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
       <div class="mini-controls">
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
         <button class="btn-round" data-mini="stop" aria-label="Stop and save time">■</button>
       </div>
-      <div class="mini-tabs" data-mini="tabs" role="group" aria-label="Session tasks"></div>
+      <div class="mini-tabs" data-mini="tabs" role="group" aria-label="Tasks"></div>
       <form class="mini-new" data-mini="newform" hidden>
-        <label class="visually-hidden" for="miniNewName">New task name</label>
-        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="New task name" required>
+        <label class="visually-hidden" for="miniNewName">New task name (optional)</label>
+        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="Name (or leave blank)">
         <button class="btn-small" type="submit">Add</button>
       </form>
+      <label class="switch-row mini-auto">
+        <input type="checkbox" data-mini="auto" role="switch">
+        <span class="switch-ui" aria-hidden="true"></span>
+        <span>Auto-start on switch</span>
+      </label>
     </div>
   </template>
 

@@ -6,13 +6,15 @@ A forgiving time tracker for creative teams. Track what you're working on, jump 
 
 ## What it does
 
-- **Sessions.** A session holds up to 4 tasks you're juggling right now, with an optional name and a running total. Click a task to switch to it; the time on the task you left is saved automatically. A toggle decides whether switching also starts the timer (off by default). "End session" clears all tasks after you confirm; logged time is kept.
-- **Big circle timer with arrows.** ‹ and › beside the timer jump to the previous/next task (keyboard: ← →). Space starts and pauses. Click the task name to rename it.
-- **Finished tasks** with a billed / unbilled switch on each one. Click a task to fix its name, project, service, date or time ("1:30", "90m", "1.5h" all work). If a timer ran more than 3 hours you're asked to check it.
+- **Big, simple timer.** The time, the task name under it (name it now or later), Start/Pause and Stop & save.
+- **To-do list.** Starts empty; add tasks as your manager hands them out. Each has a ▶ to time it, Edit, and a checkbox to mark it done (done tasks move to Completed).
+- **Auto-start switch** (off by default): when on, switching tasks starts timing the new one right away.
+- **Optional session.** "Working on different things at the same time? Start a session" lets you pick up to 4 tasks as quick buttons, also shown in the mini timer.
+- **Time log** with a billed / unbilled switch on each one. Click a task to fix its name, project, service, date or time ("1:30", "90m", "1.5h" all work). If a timer ran more than 3 hours you're asked to check it.
 - **Projects** are billed by the hour, as a monthly retainer, or as a flat fee. Each project has its own **services and rates**, hourly or flat price (e.g. Logo design $95/h, Social post pack $400 flat).
 - **Invoice** built from your tracked time, then fully editable: change any line, add your own lines and breakdown notes, set dates, tax and notes. Print or save as PDF, then mark the time as billed.
 - **Settings** (⚙): your name and details, currency, default rate, tax, payment terms, invoice notes, backups. Accounts/sign-in are planned for later.
-- **Works next to your design apps.** Install it (⤓ in Chrome or Edge) and use ⧉ to float a mini timer, with task arrows, above Figma, Photoshop or anything else.
+- **Works next to your design apps.** Install it (⤓ in Chrome or Edge) and use ⧉ to float a mini timer (task buttons, + New, auto-start switch) above Figma, Photoshop or anything else.
 - **Private.** Your data stays in your browser on your computer. Use Settings → "Download backup" now and then.
 
 ## The files

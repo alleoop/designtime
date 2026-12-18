@@ -18,7 +18,7 @@
 /* ---------- 1. DATA ---------- */
 
 const STORAGE_KEY = 'designtime-v1';
-const MAX_TASKS = 4;          // tasks in one session
+const MAX_TASKS = 4;          // tasks in a session / the mini window
 const LONG_SESSION_HOURS = 3; // ask "is this right?" when a single timer runs longer than this
 
 /*
@@ -39,13 +39,13 @@ function defaultData() {
   return {
     version: 2,
     projects: [p],
-    tasks: [{ id: uid(), name: 'First task', projectId: p.id, serviceId: services[0].id, archived: false }],
+    tasks: [], // your to-do list starts empty
     entries: [],
     current: { taskId: null, startedAt: null, accumulatedMs: 0, firstStart: null },
     invoice: null,
     settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 75, taxLabel: 'Tax',
       taxPct: 0, dueDays: 14, invoiceNotes: '', invoiceCounter: 1, autoStart: false },
-    session: { name: '', startedAt: Date.now() },
+    session: { active: false, name: '', taskIds: [], startedAt: Date.now() },
   };
 }
 
@@ -93,7 +93,11 @@ function migrate(d) {
     if (!t.serviceId) { const p = d.projects.find((x) => x.id === t.projectId); t.serviceId = p ? p.services[0].id : null; }
   }
   d.current = { taskId: null, startedAt: null, accumulatedMs: 0, firstStart: null, ...d.current };
-  if (!d.session) d.session = { name: '', startedAt: startOf('today') };
+  if (!d.session || !Array.isArray(d.session.taskIds)) {
+    // earlier versions: every visible tab was part of the session; now they're just your to-do list
+    d.session = { active: false, name: '', taskIds: [], startedAt: Date.now() };
+  }
+  for (const t of d.tasks) { if (t.done === undefined) t.done = false; }
   d.version = 2;
   return d;
 }
@@ -162,7 +166,7 @@ const task = (id) => data.tasks.find((t) => t.id === id);
 const rateOf = (x) => (x.rate !== null && x.rate !== undefined && x.rate !== '' ? +x.rate : service(project(x.projectId), x.serviceId)?.amount || 0);
 const unitOf = (x) => (service(project(x.projectId), x.serviceId)?.type === 'flat' ? '(flat price)' : '(per hour)');
 const activeProjects = () => data.projects.filter((p) => !p.archived);
-const tabTasks = () => data.tasks.filter((t) => !t.archived);
+const openTasks = () => data.tasks.filter((t) => !t.archived && !t.done);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function projectOptions(selectedId, includeArchived = false) {
@@ -175,7 +179,11 @@ function serviceOptions(projectId, selectedId) {
   return p.services.map((s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name)} · ${s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h'}</option>`).join('');
 }
 
-/* ---------- 3. TASKS & TIMER ---------- */
+/* ---------- 3. TO-DO LIST & TIMER ---------- */
+/*
+  data.tasks is your to-do list. It starts empty; add tasks as they come in.
+  data.session is optional: { active, name, taskIds (up to 4), startedAt } for juggling a few tasks at once.
+*/
 
 const isRunning = () => data.current.startedAt !== null;
 const hasTimer = () => isRunning() || data.current.accumulatedMs > 0;
@@ -185,17 +193,26 @@ function elapsed() {
   return c.accumulatedMs + (c.startedAt ? Date.now() - c.startedAt : 0);
 }
 
-/** Make sure there is a task selected; create one from the name box if needed. */
-function ensureTask() {
-  let t = currentTask();
-  if (!t) {
-    const p = activeProjects()[0];
-    t = { id: uid(), name: $('#taskInput').value.trim() || 'Untitled task', projectId: p ? p.id : null,
-      serviceId: p ? p.services[0].id : null, archived: false };
-    data.tasks.push(t);
-    data.current.taskId = t.id;
-  }
+/** Tasks shown in the session row (and the mini window): the session's, otherwise the first 4 open to-dos. */
+function quickTasks() {
+  if (data.session.active) return data.session.taskIds.map(task).filter((t) => t && !t.archived);
+  return openTasks().slice(0, MAX_TASKS);
+}
+
+/** Adds a task to the to-do list. Name can wait: an empty name becomes "Untitled task". */
+function addTask(name, projectId, serviceId, rate = null) {
+  const p = project(projectId) || project(currentTask()?.projectId) || activeProjects()[0];
+  const t = { id: uid(), name: name || 'Untitled task', projectId: p?.id || null, serviceId: serviceId || p?.services[0]?.id || null,
+    rate, done: false, archived: false, createdAt: Date.now() };
+  data.tasks.unshift(t); // newest at the top, like a to-do app
+  if (data.session.active && data.session.taskIds.length < MAX_TASKS) data.session.taskIds.push(t.id);
+  if (!hasTimer()) data.current.taskId = t.id;
   return t;
+}
+
+/** Make sure there is a task selected; pressing play with nothing selected makes an "Untitled task" you can name later. */
+function ensureTask() {
+  return currentTask() || addTask($('#taskInput').value.trim());
 }
 
 function play() {
@@ -203,6 +220,7 @@ function play() {
   ensureTask();
   data.current.startedAt = Date.now();
   if (!data.current.firstStart) data.current.firstStart = data.current.startedAt;
+  hintNote = '';
   save(); renderAll();
 }
 
@@ -214,7 +232,7 @@ function pause() {
   save(); renderAll();
 }
 
-/** Saves the current timer as a finished entry. The task stays selected so you can start it again. */
+/** Saves the current timer to the time log. The task stays selected so you can start it again. */
 function stop({ quiet = false } = {}) {
   if (!hasTimer()) return null;
   const t = ensureTask();
@@ -239,66 +257,22 @@ function discard() {
 }
 
 /**
- * The heart of "flexible": jump to any task. The time on the task you were on is saved first,
- * then the new task's timer starts. Clicking the task you're already on pauses / resumes it.
+ * Switch to another task. The time on the task you leave is saved first.
+ * If auto-start is on (or `start` is true, e.g. its ▶ button), the new task starts timing right away.
  */
-function switchToTask(id) {
-  if (id === data.current.taskId) return play();
+function switchToTask(id, { start = false } = {}) {
+  if (id === data.current.taskId) { if (start || data.settings.autoStart || hasTimer()) play(); return; }
   const wasRunning = isRunning();
   if (hasTimer()) stop({ quiet: true });
   data.current.taskId = id;
-  // Auto-start is a setting (off by default). When off, the new task waits for you to press play.
-  if (data.settings.autoStart) play(); else { save(); renderAll(); }
-  if (!data.settings.autoStart && wasRunning) { hintNote = `Saved your time. "${task(id).name}" is ready; press play to start.`; renderTimerControls(); }
+  if (start || data.settings.autoStart) play();
+  else {
+    hintNote = wasRunning ? `Saved your time. "${task(id).name}" is ready: press Start.` : '';
+    save(); renderAll();
+  }
 }
 
-/** Arrows: move to the previous (-1) or next (+1) task tab and start it. */
-function stepTask(dir) {
-  const n = neighbour(dir);
-  if (n) switchToTask(n.id);
-}
-
-function neighbour(dir) {
-  const list = tabTasks();
-  if (list.length < 2) return null;
-  const i = list.findIndex((t) => t.id === data.current.taskId);
-  return list[(i + dir + list.length) % list.length];
-}
-
-/** Time on all the session's tasks since the session started. */
-function sessionMs() {
-  const ids = new Set(tabTasks().map((t) => t.id));
-  let ms = data.entries.filter((e) => ids.has(e.taskId) && e.start >= data.session.startedAt).reduce((s, e) => s + e.durationMs, 0);
-  if (ids.has(data.current.taskId)) ms += elapsed();
-  return ms;
-}
-
-/** Adds a task to the session (max 4). Returns the task, or null if the session is full. */
-function addTask(name, projectId, serviceId, rate = null) {
-  if (tabTasks().length >= MAX_TASKS) { alert(`A session holds up to ${MAX_TASKS} tasks. End the session or remove a task first.`); return null; }
-  const p = project(projectId) || activeProjects()[0];
-  const t = { id: uid(), name, projectId: p?.id || null, serviceId: serviceId || p?.services[0]?.id || null, rate, archived: false };
-  data.tasks.push(t);
-  if (!hasTimer()) data.current.taskId = t.id;
-  return t;
-}
-
-function endSession() {
-  const n = tabTasks().length;
-  if (!n) return;
-  const running = hasTimer() ? " The running timer will be saved first." : "";
-  if (!confirm(`End this session and clear all ${n} task${n > 1 ? 's' : ''}? Your logged time stays in Finished tasks.${running}`)) return;
-  if (hasTimer()) stop({ quiet: true });
-  tabTasks().forEach((t) => { t.archived = true; });
-  data.current.taskId = null;
-  data.session = { name: '', startedAt: Date.now() };
-  save(); renderAll();
-}
-$('#endSessionBtn').addEventListener('click', endSession);
-$('#sessionName').addEventListener('change', (ev) => { data.session.name = ev.target.value.trim(); save(); });
-$('#autoStartToggle').addEventListener('change', (ev) => { data.settings.autoStart = ev.target.checked; save(); renderAll(); });
-
-/** Time logged today on a task (finished entries + the running timer). */
+/** Time logged today on a task (time log + the running timer). */
 function todayMs(taskId) {
   const from = startOf('today');
   let ms = data.entries.filter((e) => e.taskId === taskId && e.start >= from).reduce((s, e) => s + e.durationMs, 0);
@@ -306,84 +280,40 @@ function todayMs(taskId) {
   return ms;
 }
 
-function renderTaskTabs() {
-  const list = tabTasks();
-  $('#taskTabs').innerHTML = list.map((t) => {
-    const p = project(t.projectId);
-    const active = t.id === data.current.taskId;
-    const state = active ? (isRunning() ? 'running' : hasTimer() ? 'paused' : 'selected') : '';
-    return `<button class="task-tab ${active ? 'is-active' : ''} ${state === 'running' ? 'is-running' : ''}" data-task="${t.id}"
-        aria-pressed="${active}" style="--task-color:${p ? esc(p.color) : '#999'}"
-        aria-label="${esc(t.name)}, ${p ? esc(p.name) : 'no project'}, ${short(todayMs(t.id))} today${state ? ', ' + state : ''}. ${active ? 'Press to ' + (isRunning() ? 'pause' : 'start') : (data.settings.autoStart ? 'Press to switch and start' : 'Press to switch')}">
-      <span class="task-tab-name">${esc(t.name)}</span>
-      <span class="task-tab-meta">${p ? esc(p.name) : 'No project'} · <span data-tab-time="${t.id}">${short(todayMs(t.id))}</span></span>
-    </button>`;
-  }).join('') || '<p class="hint">Add up to 4 tasks you\'re juggling right now. Click one to switch to it.</p>';
-}
-
-$('#taskTabs').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-task]');
-  if (b) { switchToTask(b.dataset.task); $(`[data-task="${b.dataset.task}"]`)?.focus(); }
-});
-$('#prevTaskBtn').addEventListener('click', () => stepTask(-1));
-$('#nextTaskBtn').addEventListener('click', () => stepTask(1));
-
+/* --- Timer card --- */
+let hintNote = ''; // a one-off message shown under the timer until you press Start
 function renderTimer() {
   const ms = elapsed();
   $('#timeDisplay').textContent = clock(ms);
-  const circle = $('#ringProgress');
-  const len = 2 * Math.PI * 88;
-  circle.style.strokeDasharray = len;
-  circle.style.strokeDashoffset = len * (1 - (ms % 3600000) / 3600000);
-  $('#sessionTotal').textContent = tabTasks().length ? `${short(sessionMs())} this session` : '';
-  const tabTime = $(`[data-tab-time="${data.current.taskId}"]`);
-  if (tabTime) tabTime.textContent = short(todayMs(data.current.taskId));
+  const live = $(`[data-todo-time="${data.current.taskId}"]`);
+  if (live) live.textContent = short(todayMs(data.current.taskId));
+  if (data.session.active) $('#sessionTotal').textContent = short(sessionMs());
   document.title = isRunning() ? `${clock(ms)} · ${currentTask()?.name || ''}` : 'Designtime';
   renderMini();
 }
 
-let hintNote = ''; // a one-off message shown under the timer until you press play
 function renderTimerControls() {
   const t = currentTask();
   const running = isRunning();
   if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
   $('#projectSelect').innerHTML = projectOptions(t ? t.projectId : activeProjects()[0]?.id) || '<option value="">No projects yet</option>';
   $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null);
-  $('#playBtn').textContent = running ? '❚❚' : '▶';
-  $('#playBtn').setAttribute('aria-label', running ? 'Pause timer' : 'Start timer');
+  $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
   $('#stopBtn').disabled = !hasTimer();
-  $('#discardBtn').disabled = !hasTimer();
-  $('#editTaskBtn').hidden = !t;
+  $('#discardBtn').hidden = !hasTimer();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
-  const count = tabTasks().length;
-  $('#addTaskBtn').disabled = count >= MAX_TASKS;
-  $('#sessionCount').textContent = count >= MAX_TASKS ? `${MAX_TASKS} of ${MAX_TASKS} tasks (full)` : `${count} of ${MAX_TASKS} tasks`;
-  $('#endSessionBtn').hidden = count === 0;
-  if (document.activeElement !== $('#sessionName')) $('#sessionName').value = data.session.name || '';
   $('#autoStartToggle').checked = !!data.settings.autoStart;
-  const verb = data.settings.autoStart ? 'switch and start' : 'switch';
-  const prev = neighbour(-1), next = neighbour(1);
-  for (const [btn, n, word] of [[$('#prevTaskBtn'), prev, 'previous'], [$('#nextTaskBtn'), next, 'next']]) {
-    btn.disabled = !n;
-    btn.setAttribute('aria-label', n ? `${verb === 'switch' ? 'Switch' : 'Switch and start'} ${word} task: ${n.name}` : `No ${word} task`);
-    btn.title = n ? n.name : '';
-  }
-  if (running) hintNote = '';
-  $('#timerHint').textContent = hintNote || (running ? `Timing "${t.name}". Click another task or use the arrows to switch; this time gets saved.`
-    : hasTimer() ? 'Paused. Press play to continue or ■ to save it.'
-    : 'Pick a task above (or name a new one) and press play.');
+  $('#timerHint').textContent = hintNote || (running ? '' : hasTimer() ? 'Paused.' : '');
   renderTimer();
 }
 
-// Name box renames the selected task (or names a new one when nothing is selected).
 $('#taskInput').addEventListener('change', (ev) => {
-  const t = currentTask();
   const name = ev.target.value.trim();
-  if (t && name) { t.name = name; save(); renderAll(); }
+  const t = currentTask();
+  if (t && name) t.name = name; else if (!t && name) addTask(name);
+  save(); renderAll();
 });
-$('#taskInput').addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter') { ev.target.blur(); if (!isRunning()) play(); }
-});
+$('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 $('#projectSelect').addEventListener('change', (ev) => {
   const t = ensureTask();
   t.projectId = ev.target.value;
@@ -394,8 +324,117 @@ $('#projectSelect').addEventListener('change', (ev) => {
 $('#serviceSelect').addEventListener('change', (ev) => {
   const t = ensureTask(); t.serviceId = ev.target.value; t.rate = null; save(); renderAll();
 });
+$('#autoStartToggle').addEventListener('change', (ev) => { data.settings.autoStart = ev.target.checked; save(); renderAll(); });
 
-/* Task dialog: add / rename / move / remove a task tab */
+/* --- To-do list --- */
+function todoHtml(t) {
+  const p = project(t.projectId);
+  const on = t.id === data.current.taskId;
+  const runningHere = on && isRunning();
+  return `<li class="todo ${on ? 'is-current' : ''} ${t.done ? 'is-done' : ''}" style="--task-color:${p ? esc(p.color) : '#ccc'}">
+    <input type="checkbox" class="todo-check" data-done="${t.id}" ${t.done ? 'checked' : ''} aria-label="Mark ${esc(t.name)} as done">
+    <button class="todo-main" data-select="${t.id}" aria-label="${esc(t.name)}${on ? ', selected' : ''}. ${data.settings.autoStart ? 'Switch and start' : 'Switch to this task'}">
+      <span class="todo-name">${esc(t.name)}</span>
+      <span class="todo-meta">${p ? esc(p.name) : 'No project'} · <span data-todo-time="${t.id}">${short(todayMs(t.id))}</span> today</span>
+    </button>
+    ${t.done ? '' : `<button class="todo-play ${runningHere ? 'is-running' : ''}" data-play="${t.id}" aria-label="${runningHere ? 'Pause' : 'Start timing'} ${esc(t.name)}">${runningHere ? '❚❚' : '▶'}</button>`}
+    <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
+  </li>`;
+}
+
+function renderTodos() {
+  const open = openTasks();
+  const done = data.tasks.filter((t) => t.done && !t.archived);
+  $('#todoList').innerHTML = open.map(todoHtml).join('');
+  $('#todoEmpty').hidden = open.length > 0;
+  $('#doneWrap').hidden = done.length === 0;
+  $('#doneCount').textContent = done.length;
+  $('#doneList').innerHTML = done.map(todoHtml).join('');
+}
+
+$('#newTaskForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = $('#newTaskInput');
+  if (!input.value.trim()) return;
+  addTask(input.value.trim());
+  input.value = '';
+  save(); renderAll(); input.focus();
+});
+
+$('#todoArea').addEventListener('click', (ev) => {
+  const playBtn = ev.target.closest('[data-play]');
+  if (playBtn) { switchToTask(playBtn.dataset.play, { start: true }); return; }
+  const sel = ev.target.closest('[data-select]');
+  if (sel) { switchToTask(sel.dataset.select); return; }
+  const ed = ev.target.closest('[data-edit-task]');
+  if (ed) openTaskDialog(ed.dataset.editTask);
+});
+$('#todoArea').addEventListener('change', (ev) => {
+  const box = ev.target.closest('[data-done]');
+  if (!box) return;
+  const t = task(box.dataset.done);
+  if (box.checked && t.id === data.current.taskId && hasTimer()) stop({ quiet: true }); // finishing a task saves its time
+  t.done = box.checked;
+  if (t.done && t.id === data.current.taskId) data.current.taskId = openTasks()[0]?.id || null;
+  save(); renderAll();
+});
+
+/* --- Optional session: a few tasks you're juggling at once --- */
+function sessionMs() {
+  const ids = new Set(data.session.taskIds);
+  let ms = data.entries.filter((e) => ids.has(e.taskId) && e.start >= data.session.startedAt).reduce((s, e) => s + e.durationMs, 0);
+  if (ids.has(data.current.taskId)) ms += elapsed();
+  return ms;
+}
+
+function renderSession() {
+  const s = data.session;
+  $('#sessionInvite').hidden = s.active;
+  $('#sessionBox').hidden = !s.active;
+  if (!s.active) return;
+  if (document.activeElement !== $('#sessionName')) $('#sessionName').value = s.name || '';
+  $('#sessionChips').innerHTML = quickTasks().map((t) => {
+    const on = t.id === data.current.taskId;
+    return `<button class="chip ${on ? 'is-active' : ''}" data-select="${t.id}" aria-pressed="${on}" style="--task-color:${esc(project(t.projectId)?.color || '#999')}">${esc(t.name)}</button>`;
+  }).join('') || '<span class="hint-inline">Pick tasks to add.</span>';
+  $('#sessionTotal').textContent = short(sessionMs());
+}
+
+function openSessionPicker() {
+  const open = openTasks();
+  if (!open.length) { alert('Add a few tasks to your list first, then start a session with them.'); return; }
+  const chosen = new Set(data.session.active ? data.session.taskIds : quickTasks().map((t) => t.id));
+  $('#sessionPickList').innerHTML = open.map((t) => `<label class="check"><input type="checkbox" value="${t.id}" ${chosen.has(t.id) ? 'checked' : ''}> ${esc(t.name)}</label>`).join('');
+  limitSessionPicks();
+  $('#sessionDialog').showModal();
+}
+function limitSessionPicks() {
+  const boxes = $$('#sessionPickList input');
+  const n = boxes.filter((b) => b.checked).length;
+  boxes.forEach((b) => { b.disabled = !b.checked && n >= MAX_TASKS; });
+  $('#sessionPickCount').textContent = `${n} of ${MAX_TASKS} picked`;
+}
+$('#sessionPickList').addEventListener('change', limitSessionPicks);
+$('#sessionForm').addEventListener('submit', (ev) => {
+  if (ev.submitter && ev.submitter.value !== 'save') return;
+  const ids = $$('#sessionPickList input:checked').map((b) => b.value);
+  if (!data.session.active) data.session = { active: true, name: '', taskIds: ids, startedAt: Date.now() };
+  else data.session.taskIds = ids;
+  if (ids.length && !ids.includes(data.current.taskId) && !hasTimer()) data.current.taskId = ids[0];
+  save(); renderAll();
+});
+function endSession() {
+  if (!confirm('End this session? Your tasks stay in your list and all logged time is kept.')) return;
+  data.session = { active: false, name: '', taskIds: [], startedAt: Date.now() };
+  save(); renderAll();
+}
+$('#startSessionBtn').addEventListener('click', openSessionPicker);
+$('#editSessionBtn').addEventListener('click', openSessionPicker);
+$('#endSessionBtn').addEventListener('click', endSession);
+$('#sessionChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-select]'); if (b) switchToTask(b.dataset.select); });
+$('#sessionName').addEventListener('change', (ev) => { data.session.name = ev.target.value.trim(); save(); });
+
+/* --- Task dialog: rename, project, service, rate, delete --- */
 let editingTaskId = null;
 function openTaskDialog(id) {
   const t = task(id);
@@ -428,23 +467,22 @@ for (const f of [$('#taskForm'), $('#entryForm')]) {
 $('#taskForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
-  let t = task(editingTaskId);
-  if (!t) { t = addTask(f.name.value.trim(), f.projectId.value, f.serviceId.value); if (!t) return; }
-  Object.assign(t, { name: f.name.value.trim(), projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f) });
+  const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value, f.serviceId.value);
+  Object.assign(t, { name: f.name.value.trim() || 'Untitled task', projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f) });
   save(); renderAll();
 });
 $('#removeTaskBtn').addEventListener('click', () => {
   const t = task(editingTaskId);
-  if (!t) return;
+  if (!t || !confirm(`Delete "${t.name}" from your list? Time already logged on it is kept.`)) return;
   if (t.id === data.current.taskId && hasTimer()) stop({ quiet: true });
   t.archived = true;
-  if (data.current.taskId === t.id) data.current.taskId = tabTasks()[0]?.id || null;
+  data.session.taskIds = data.session.taskIds.filter((x) => x !== t.id);
+  if (data.current.taskId === t.id) data.current.taskId = openTasks()[0]?.id || null;
   $('#taskDialog').close(); save(); renderAll();
 });
-$('#addTaskBtn').addEventListener('click', () => { if (tabTasks().length < MAX_TASKS) openTaskDialog(null); });
-$('#editTaskBtn').addEventListener('click', () => openTaskDialog(data.current.taskId));
+$('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); openTaskDialog(t.id); });
 
-/* ---------- 4. FINISHED TASKS LIST ---------- */
+/* ---------- 4. TIME LOG (finished stretches of work, with billed switches) ---------- */
 
 function renderEntries() {
   const from = startOf($('#entriesRange').value);
@@ -483,12 +521,10 @@ $('#entriesList').addEventListener('click', (ev) => {
   const resume = ev.target.closest('[data-resume]');
   if (resume) {
     const e = data.entries.find((x) => x.id === resume.dataset.resume);
-    // Reuse the task tab if it still exists, otherwise bring it back.
+    // Reuse the to-do if it still exists (bringing it back if done or deleted), otherwise add it again.
     let t = task(e.taskId) || data.tasks.find((x) => x.name === e.task && x.projectId === e.projectId);
-    if (t && t.archived && tabTasks().length >= MAX_TASKS) t = null;
-    if (t) t.archived = false;
-    else { t = addTask(e.task, e.projectId, e.serviceId, e.rate ?? null); if (!t) return; }
-    switchToTask(t.id);
+    if (t) { t.archived = false; t.done = false; } else t = addTask(e.task, e.projectId, e.serviceId, e.rate ?? null);
+    switchToTask(t.id, { start: true });
     return;
   }
   const edit = ev.target.closest('[data-edit]');
@@ -932,7 +968,7 @@ let miniTabsKey = ''; // so the task buttons are only redrawn when something abo
 if ('documentPictureInPicture' in window) $('#popoutBtn').hidden = false;
 $('#popoutBtn').addEventListener('click', async () => {
   if (miniWin) { miniWin.close(); return; }
-  miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 250 });
+  miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 260 });
   miniTabsKey = '';
   for (const sheet of document.styleSheets) {
     try {
@@ -947,8 +983,7 @@ $('#popoutBtn').addEventListener('click', async () => {
   const d = miniWin.document;
   $('[data-mini=play]', d).addEventListener('click', play);
   $('[data-mini=stop]', d).addEventListener('click', () => stop());
-  $('[data-mini=prev]', d).addEventListener('click', () => stepTask(-1));
-  $('[data-mini=next]', d).addEventListener('click', () => stepTask(1));
+  $('[data-mini=auto]', d).addEventListener('change', (ev) => { data.settings.autoStart = ev.target.checked; save(); renderAll(); });
   $('[data-mini=tabs]', d).addEventListener('click', (ev) => {
     if (ev.target.closest('[data-mini-new]')) {
       $('[data-mini=newform]', d).hidden = false; $('[data-mini=newname]', d).focus(); return;
@@ -959,16 +994,11 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=newform]', d).addEventListener('submit', (ev) => {
     ev.preventDefault();
     const input = $('[data-mini=newname]', d);
-    const cur = currentTask();
-    const t = addTask(input.value.trim(), cur?.projectId, cur?.serviceId); // same project as the task you're on
+    const t = addTask(input.value.trim()); // a blank name is fine: "Untitled task", rename later
     input.value = ''; $('[data-mini=newform]', d).hidden = true;
-    if (t) switchToTask(t.id);
+    switchToTask(t.id);
   });
   $('[data-mini=newname]', d).addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('[data-mini=newform]', d).hidden = true; });
-  d.addEventListener('keydown', (ev) => {
-    if (ev.key === 'ArrowLeft') stepTask(-1);
-    if (ev.key === 'ArrowRight') stepTask(1);
-  });
   miniWin.addEventListener('pagehide', () => { miniWin = null; });
   renderMini();
 });
@@ -983,22 +1013,17 @@ function renderMini() {
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
   $('[data-mini=stop]', d).disabled = !hasTimer();
-  for (const [dir, word] of [[-1, 'prev'], [1, 'next']]) {
-    const n = neighbour(dir);
-    const b = $(`[data-mini=${word}]`, d);
-    b.disabled = !n;
-    b.setAttribute('aria-label', n ? `${data.settings.autoStart ? 'Switch and start' : 'Switch to'} ${dir < 0 ? 'previous' : 'next'} task: ${n.name}` : 'No other task');
-    b.title = n ? n.name : '';
-  }
-  const key = JSON.stringify([tabTasks().map((x) => [x.id, x.name]), data.current.taskId, isRunning(), data.settings.autoStart]);
+  $('[data-mini=auto]', d).checked = !!data.settings.autoStart;
+  const list = quickTasks();
+  const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning(), data.settings.autoStart]);
   if (key !== miniTabsKey) {
     miniTabsKey = key;
-    $('[data-mini=tabs]', d).innerHTML = tabTasks().map((x) => {
+    $('[data-mini=tabs]', d).innerHTML = list.map((x) => {
       const on = x.id === data.current.taskId;
       const c = project(x.projectId)?.color || '#999';
       return `<button class="mini-tab ${on ? 'is-active' : ''}" data-task="${x.id}" aria-pressed="${on}" style="--task-color:${esc(c)}"
-        aria-label="${esc(x.name)}${on ? (isRunning() ? ', running. Press to pause' : ', selected. Press to start') : (data.settings.autoStart ? '. Press to switch and start' : '. Press to switch')}">${esc(x.name)}</button>`;
-    }).join('') + (tabTasks().length < MAX_TASKS ? '<button class="mini-tab mini-tab-new" data-mini-new aria-label="Add a new task to this session">+ New</button>' : '');
+        aria-label="${esc(x.name)}${on ? (isRunning() ? ', running' : ', selected') : (data.settings.autoStart ? '. Switch and start' : '. Switch to this task')}">${esc(x.name)}</button>`;
+    }).join('') + (list.length < MAX_TASKS ? '<button class="mini-tab mini-tab-new" data-mini-new aria-label="Add a new task">+ New</button>' : '');
   }
 }
 
@@ -1022,19 +1047,18 @@ $('#playBtn').addEventListener('click', play);
 $('#stopBtn').addEventListener('click', () => stop());
 $('#discardBtn').addEventListener('click', discard);
 
-// Keyboard on the Timer screen: Space = start/pause, ← → = switch task (when you're not typing)
+// Keyboard on the Timer screen: Space = start/pause (when you're not typing or on a button)
 document.addEventListener('keydown', (ev) => {
-  if (ev.target.closest('input, textarea, select, dialog')) return;
+  if (ev.target.closest('input, textarea, select, dialog, button')) return;
   if (!$('#view-timer').classList.contains('is-active')) return;
-  if (ev.code === 'Space' && !ev.target.closest('button')) { ev.preventDefault(); play(); }
-  if (ev.key === 'ArrowLeft') stepTask(-1);
-  if (ev.key === 'ArrowRight') stepTask(1);
+  if (ev.code === 'Space') { ev.preventDefault(); play(); }
 });
 
 function renderAll() {
-  if (!task(data.current.taskId) && tabTasks().length) data.current.taskId = tabTasks()[0].id;
-  renderTaskTabs();
+  if (!task(data.current.taskId) && openTasks().length) data.current.taskId = openTasks()[0].id;
   renderTimerControls();
+  renderTodos();
+  renderSession();
   renderEntries();
   renderProjects();
   if ($('#view-invoice').classList.contains('is-active')) renderInvoice();

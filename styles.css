@@ -8,7 +8,7 @@
 
 :root {
   /* Colours */
-  --accent: #7c3aed;          /* main purple: play button, ring, highlights */
+  --accent: #7c3aed;          /* main purple: Start button, highlights */
   --accent-soft: #ede9fe;     /* light purple backgrounds */
   --bg: #f4f4f8;              /* page background */
   --surface: #ffffff;         /* cards */
@@ -28,9 +28,6 @@
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-numbers: "Inter", system-ui, sans-serif;
 
-  /* Timer */
-  --ring-size: 280px;
-  --ring-thickness: 10;       /* in SVG units (circle radius is 88) */
 }
 
 * { box-sizing: border-box; }
@@ -79,17 +76,6 @@ h3 { margin: 0 0 12px; }
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 22px 16px 16px; text-align: center;
 }
-/* Session box (groups up to 4 tasks) */
-.session { border: 1.5px dashed var(--accent); border-radius: var(--radius); padding: 10px 12px; background: #fbfaff; margin-bottom: 8px; }
-.session-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.session-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
-.session-name { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; padding: 2px 4px !important; font-weight: 600; }
-.session-name:focus { outline: 1px solid var(--accent); }
-.session-total { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
-.session-foot { display: flex; align-items: center; gap: 8px; }
-.hint-inline { font-size: 0.75rem; color: var(--muted); }
-.btn-link-danger { color: var(--danger); font-size: 0.85rem; }
-
 /* On/off switch built from a checkbox */
 .switch-row { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 0.85rem; cursor: pointer; justify-content: center; margin: 4px 0 8px; }
 .panel .switch-row { justify-content: flex-start; }
@@ -100,56 +86,67 @@ h3 { margin: 0 0 12px; }
 .switch-row input:checked + .switch-ui::after { transform: translateX(14px); }
 .switch-row input:focus-visible + .switch-ui { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Task tabs */
-.task-tabs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.task-tabs-head h2 { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
-.task-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
-.task-tab {
-  display: grid; text-align: left; gap: 1px; min-width: 0; cursor: pointer;
-  padding: 8px 12px; border-radius: var(--radius-small); border: 1.5px solid var(--line); background: var(--surface);
-  border-top: 4px solid var(--task-color);
-}
-.task-tab.is-active { border-color: var(--accent); border-top-color: var(--task-color); background: var(--accent-soft); }
-.task-tab-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-tab-meta { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-tab.is-running .task-tab-name::before { content: "● "; color: var(--accent); }
-
-.timer-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.arrow-btn {
-  flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line);
-  background: var(--surface); font-size: 22px; line-height: 1; cursor: pointer; color: var(--text);
-}
-.arrow-btn:disabled { opacity: 0.3; cursor: default; }
-.service-line { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.85rem; color: var(--muted); flex-wrap: wrap; }
-.service-line select { padding: 3px 8px; }
-
-.ring-wrap { flex: none; position: relative; width: var(--ring-size); height: var(--ring-size); margin: 0 auto; }
-.ring { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ring-track { fill: none; stroke: var(--line); stroke-width: var(--ring-thickness); }
-.ring-progress {
-  fill: none; stroke: var(--accent); stroke-width: var(--ring-thickness);
-  stroke-linecap: round; transition: stroke-dashoffset 0.6s linear;
-}
-.ring-center {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 6px; padding: 0 34px;
-}
-.ring-center .task-input {
-  width: 100%; text-align: center; border: 0; border-radius: 0; border-bottom: 1px dashed var(--line);
-  background: transparent; padding: 4px; font-weight: 600; outline: none;
-}
-.ring-center .task-input:focus { border-bottom-color: var(--accent); }
 .time-display {
-  font-family: var(--font-numbers); font-size: 48px; font-weight: 800;
-  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+  font-family: var(--font-numbers); font-size: 64px; font-weight: 800; letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; line-height: 1.05;
 }
-.project-select {
-  border: 0; background: var(--accent-soft); color: var(--accent);
-  border-radius: 999px; padding: 4px 10px; max-width: 100%; cursor: pointer;
+.task-input {
+  display: block; width: 100%; max-width: 360px; margin: 6px auto 0; text-align: center; font-size: 18px; font-weight: 600;
+  border: 0 !important; border-bottom: 1px dashed var(--line) !important; border-radius: 0 !important; background: transparent !important;
 }
+.task-input:focus { outline: none; border-bottom-color: var(--accent) !important; }
+.task-meta { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pill-select { border: 0 !important; background: var(--accent-soft) !important; color: var(--accent) !important; border-radius: 999px !important; padding: 4px 10px !important; max-width: 220px; cursor: pointer; font-size: 0.85rem; }
+.controls { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.btn-big { height: 48px; padding: 0 22px; font-size: 1rem; font-weight: 600; gap: 8px; justify-content: center; }
+.btn-link-muted { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
+.switch-row { margin-top: 14px; }
 .is-paused .time-display { opacity: 0.45; }
 
-.controls { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+/* Two columns when there's room, one column at half screen */
+body:has(#view-timer.is-active) { max-width: 1040px; }
+.timer-layout.is-active { display: grid; gap: 18px; }
+.col-left, .col-right { display: grid; gap: 14px; align-content: start; min-width: 0; }
+@media (min-width: 860px) {
+  .timer-layout.is-active { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .col-left { position: sticky; top: 66px; }
+}
+
+/* Optional session */
+.session-invite { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0; }
+.session { border: 1.5px dashed var(--accent); border-radius: var(--radius); padding: 10px 12px; background: #fbfaff; }
+.session-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.session-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.session-name { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; padding: 2px 4px !important; font-weight: 600; }
+.session-total { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.session-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; }
+.hint-inline { font-size: 0.8rem; color: var(--muted); }
+.btn-link-danger { color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); border-left: 4px solid var(--task-color); background: var(--surface); cursor: pointer; font-size: 0.85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.is-active { background: var(--accent-soft); border-color: var(--accent); border-left-color: var(--task-color); font-weight: 600; }
+.pick-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+
+/* To-do list */
+.todo-panel { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.todo-panel h2 { margin-bottom: 10px; }
+.new-task { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: var(--radius-small); padding: 4px 6px 4px 12px; }
+.new-task:focus-within { border-color: var(--accent); }
+.new-task-plus { color: var(--accent); font-size: 20px; line-height: 1; }
+.new-task input { flex: 1; min-width: 0; border: 0 !important; padding: 8px 0 !important; outline: none; background: transparent; }
+.todo-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.todo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-small); border: 1.5px solid transparent; background: var(--bg); border-left: 4px solid var(--task-color); }
+.todo.is-current { border-color: var(--accent); border-left-color: var(--task-color); background: var(--accent-soft); }
+.todo-check { width: 20px; height: 20px; accent-color: var(--accent); flex: none; cursor: pointer; }
+.todo-main { flex: 1; min-width: 0; display: grid; text-align: left; border: 0; background: none; padding: 2px; cursor: pointer; }
+.todo-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.todo-meta { font-size: 0.78rem; color: var(--muted); }
+.todo.is-done .todo-name { text-decoration: line-through; color: var(--muted); }
+.todo-play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer; flex: none; font-size: 12px; }
+.todo-play.is-running { background: var(--text); }
+.todo-edit { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; text-decoration: underline; flex: none; }
+.done-wrap { margin-top: 12px; }
+.done-wrap summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .btn-round {
   width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--line);
   background: var(--surface); cursor: pointer; font-size: 18px;
@@ -275,10 +272,8 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 
 /* ---------- Floating mini timer (picture-in-picture window) ---------- */
 .mini { padding: 10px; text-align: center; font-family: var(--font); }
-.mini-task-row { display: flex; align-items: center; gap: 6px; }
-.mini-task { flex: 1; min-width: 0; font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-task { min-width: 0; font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-task small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--muted); }
-.arrow-small { width: 32px; height: 32px; font-size: 18px; }
 .mini-time { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mini-controls { display: flex; gap: 8px; justify-content: center; }
 .mini .btn-round { width: 40px; height: 40px; font-size: 14px; }
@@ -288,18 +283,17 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
   border: 1.5px solid var(--line); border-left: 4px solid var(--task-color); background: var(--surface);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.mini-tab-new { border-style: dashed; border-left-width: 1.5px; color: var(--accent); }
+.mini-auto { margin-top: 8px; font-size: 0.75rem; }
+.mini-tab-new { border: 1.5px dashed var(--accent); color: var(--accent); }
 .mini-new { display: flex; gap: 6px; margin-top: 8px; }
 .mini-new input { flex: 1; min-width: 0; padding: 4px 8px; }
 .mini-tab.is-active { background: var(--accent-soft); border-color: var(--accent); border-left-color: var(--task-color); font-weight: 600; }
 
 /* ---------- Narrow windows ---------- */
 @media (max-width: 420px) {
-  :root { --ring-size: 240px; }
-  .time-display { font-size: 40px; }
+  .time-display { font-size: 48px; }
   .form-grid { grid-template-columns: 1fr; }
   .tab { padding: 6px 8px; }
-  .arrow-btn { width: 32px; height: 32px; }
   .service-row { grid-template-columns: 1fr 1fr; }
   .inv-head { flex-direction: column; }
   .inv-from, .inv-billto { width: 100%; max-width: none; }
