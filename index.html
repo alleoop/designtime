@@ -15,10 +15,10 @@
   <!--
     HOW THIS PAGE IS ORGANISED
     1. Top bar: app name, tabs, pop-out / install / settings buttons
-    1b. "Clients" view (landing page): clients, their brief, links, projects
-    2. "Timer" view: big timer + controls, optional session, to-do list, time log
+    2. "Timer" view (the main page): client menu + brief & links, big timer, to-do list, time log
     3. "Invoice" view: pick a client, then edit the invoice however you like
-    4. "Projects" view: clients/projects, how each is billed, and its services & rates
+    3b. "Clients" view: an archive of everyone you've worked with
+    4. "Projects" view: an archive of projects, how each is billed, and its services & rates
     5. "Settings" view: your details, money defaults, account (coming later), backups
     6. Pop-up dialogs (edit an entry, a task, a project)
     All the look-and-feel lives in styles.css. All the behaviour lives in app.js.
@@ -27,9 +27,9 @@
   <header class="topbar">
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
-      <button class="tab is-active" data-view="clients" aria-current="page">Clients</button>
-      <button class="tab" data-view="timer">Timer</button>
+      <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
       <button class="tab" data-view="invoice">Invoice</button>
+      <button class="tab" data-view="clients">Clients</button>
       <button class="tab" data-view="projects">Projects</button>
     </nav>
     <div class="topbar-actions">
@@ -39,34 +39,39 @@
     </div>
   </header>
 
-  <!-- ================= CLIENTS VIEW (landing page) ================= -->
-  <main id="view-clients" class="view is-active">
-    <div id="clientsListWrap">
-      <div class="section-head page-head">
-        <h2>Clients</h2>
-        <button id="newClientBtn" class="btn btn-primary">+ New client</button>
-      </div>
-      <div id="clientsEmpty" class="panel start-here">
-        <h2>Got a new client? Start here.</h2>
-        <ol>
-          <li><strong>Add the client</strong>: who they are, what they're asking for, and links to their brand guidelines or files.</li>
-          <li><strong>Time your work</strong>: start the timer for the project, or for each task if you want a breakdown.</li>
-          <li><strong>Send the invoice</strong>: your tracked hours turn into an invoice you can edit.</li>
-        </ol>
-        <button id="newClientBtn2" class="btn btn-primary">+ Add your first client</button>
-      </div>
-      <ul id="clientsList" class="clients-list"></ul>
-    </div>
-
-    <div id="clientDetail" hidden>
-      <button id="clientBackBtn" class="btn-link">← All clients</button>
-      <div id="clientDetailBody"></div>
-    </div>
-  </main>
 
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
-  <main id="view-timer" class="view timer-layout">
+  <main id="view-timer" class="view timer-layout is-active">
+   <section class="client-bar" aria-label="Client">
+    <div class="client-bar-row">
+      <label for="clientSelect" class="client-bar-label">Client</label>
+      <select id="clientSelect" class="client-select"></select>
+      <button type="button" id="clientInfoToggle" class="btn-link" aria-controls="clientInfo" aria-expanded="true">Hide brief &amp; links</button>
+      <span id="clientSummary" class="client-summary"></span>
+    </div>
+    <div id="clientInfo" class="client-info">
+      <div class="client-info-col">
+        <label class="field-title">Client name
+          <input id="cName" type="text" data-field="name" maxlength="80" placeholder="Northwind Co." autocomplete="off"></label>
+        <p id="cNameMsg" class="field-msg" role="status"></p>
+        <div class="client-contact">
+          <label class="field-title">Contact person <input type="text" data-field="contactName" maxlength="80" placeholder="Sam Lee"></label>
+          <label class="field-title">Email <input type="email" data-field="email" maxlength="120" placeholder="sam@northwind.co"></label>
+        </div>
+        <label class="field-title">What they're asking for
+          <textarea data-field="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
+      </div>
+      <div class="client-info-col">
+        <span class="field-title">Links &amp; files</span>
+        <div id="clientLinks" class="links-editor"></div>
+        <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
+        <label class="field-title">Notes
+          <textarea data-field="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
+        <p class="hint">Everything here saves as you type.</p>
+      </div>
+    </div>
+   </section>
    <div class="col-left">
     <section class="timer-card" aria-label="Active task">
       <div class="card-top">
@@ -194,15 +199,35 @@
     </div>
   </main>
 
+  <!-- ================= CLIENTS VIEW (archive) ================= -->
+  <main id="view-clients" class="view">
+    <section class="panel">
+      <div class="section-head">
+        <h2>Clients</h2>
+        <button id="newClientBtn" class="btn-small">+ New client</button>
+      </div>
+      <p class="hint">Everyone you've worked with. To work for someone, pick them from the Client menu on the Timer page, or press "Open in Timer" here.</p>
+      <ul id="clientsList" class="clients-list"></ul>
+      <details id="archivedClientsWrap" class="done-wrap" hidden>
+        <summary>Archived (<span id="archivedClientsCount">0</span>)</summary>
+        <ul id="archivedClientsList" class="clients-list"></ul>
+      </details>
+    </section>
+  </main>
+
   <!-- ================= PROJECTS VIEW ================= -->
   <main id="view-projects" class="view">
     <section class="panel">
       <div class="section-head">
-        <h2>Clients &amp; projects</h2>
+        <h2>Projects</h2>
         <button id="addProjectBtn" class="btn-small">+ New project</button>
       </div>
       <p class="hint">Each project is billed hourly, as a monthly retainer, or as a flat fee. Inside a project, add services with their own rates (for example Logo design $95/h, Social post pack $400 flat).</p>
       <ul id="projectsList" class="projects-list"></ul>
+      <details id="finishedWrap" class="done-wrap" hidden>
+        <summary>Finished (<span id="finishedCount">0</span>)</summary>
+        <ul id="finishedProjectsList" class="projects-list"></ul>
+      </details>
     </section>
   </main>
 

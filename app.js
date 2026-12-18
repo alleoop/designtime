@@ -229,7 +229,7 @@ function quickTasks() {
 
 /** Adds a task to the to-do list. Name can wait: an empty name becomes "Untitled task". */
 function addTask(name, projectId, serviceId, rate = null) {
-  const p = project(projectId) || project(currentTask()?.projectId) || activeProjects()[0];
+  const p = project(projectId) || project(defaultProjectId());
   const t = { id: uid(), name: name || 'Untitled task', projectId: p?.id || null, serviceId: serviceId || p?.services[0]?.id || null,
     rate, done: false, archived: false, createdAt: Date.now() };
   data.tasks.unshift(t); // newest at the top, like a to-do app
@@ -319,8 +319,6 @@ function renderTimer() {
   const ms = elapsed();
   $('#timeDisplay').textContent = clock(ms);
   $$(`[data-todo-time="${data.current.taskId}"]`).forEach((el) => { el.textContent = short(todayMs(data.current.taskId)); });
-  const ct = $('#clientTime');
-  if (ct && (hasTimer() || client(openClientId) && clientProjects(client(openClientId)).some((p) => p.id === currentTask()?.projectId))) ct.textContent = clock(ms);
   if (data.session.active) $('#sessionTotal').textContent = short(sessionMs());
   document.title = isRunning() ? `${clock(ms)} · ${currentTask()?.name || ''}` : 'Designtime';
   renderMini();
@@ -330,7 +328,11 @@ function renderTimerControls() {
   const t = currentTask();
   const running = isRunning();
   if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
-  $('#projectSelect').innerHTML = projectOptions(t ? t.projectId : activeProjects()[0]?.id, false, true) || '<option value="">No projects yet</option>';
+  const c = currentClient();
+  const projs = activeProjects().filter((p) => forClient(p.id, c) || p.id === t?.projectId);
+  const selId = t ? t.projectId : projs[0]?.id;
+  $('#projectSelect').innerHTML = (projs.length ? projs.map((p) => `<option value="${p.id}" ${p.id === selId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
+    : '<option value="" selected>Main project</option>') + '<option value="__newproject">+ New project…</option>';
   $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null, true) + '<option value="__new">+ New or edit service…</option>';
   const p = project($('#projectSelect').value);
   $('#projectSelect').title = p ? `${p.name} · ${p.client}` : ''; // full name on hover
@@ -344,6 +346,8 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   $('#autoStartToggle').checked = !!data.settings.autoStart;
   $('#timerHint').textContent = hintNote || (running ? '' : hasTimer() ? 'Paused.' : '');
+  const tp = project(t?.projectId);
+  if (hasTimer() && c && tp && tp.client !== c.name) $('#timerHint').textContent = `This timer is for ${tp.client.replace(/\.$/, "")}. Stop & save it before starting on ${c.name}.`;
   renderTimer();
 }
 
@@ -355,6 +359,8 @@ $('#taskInput').addEventListener('change', (ev) => {
 });
 $('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 $('#projectSelect').addEventListener('change', (ev) => {
+  if (ev.target.value === '__newproject') { renderAll(); openProjectDialog(null); $('#projectForm').client.value = currentClient()?.name || ''; return; }
+  if (!ev.target.value) return;
   const t = ensureTask();
   t.projectId = ev.target.value;
   t.serviceId = project(t.projectId)?.services[0]?.id || null;
@@ -384,8 +390,8 @@ function todoHtml(t) {
 }
 
 function renderTodos() {
-  const open = openTasks();
-  const done = data.tasks.filter((t) => t.done && !t.archived);
+  const open = clientTasks();
+  const done = data.tasks.filter((t) => t.done && !t.archived && forClient(t.projectId));
   $('#todoList').innerHTML = open.map(todoHtml).join('');
   $('#todoEmpty').hidden = open.length > 0;
   $('#doneWrap').hidden = done.length === 0;
@@ -551,7 +557,7 @@ $('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save
 
 function renderEntries() {
   const from = startOf($('#entriesRange').value);
-  const list = data.entries.filter((e) => e.start >= from).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
+  const list = data.entries.filter((e) => e.start >= from && forClient(e.projectId)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
   const total = list.reduce((s, e) => s + e.durationMs, 0);
   const unbilled = list.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
   $('#entriesTotals').textContent = list.length ? `${short(total)} total · ${short(unbilled)} unbilled` : '';
@@ -659,152 +665,18 @@ function safeUrl(u) {
 function clientProjects(c) { return data.projects.filter((p) => p.client === c.name); }
 function clientEntries(c) { const ids = new Set(clientProjects(c).map((p) => p.id)); return data.entries.filter((e) => ids.has(e.projectId)); }
 
-let openClientId = null; // which client's page is open (null = the list)
-let builtClientId = null; // the client whose editable fields are on screen (so typing is never interrupted)
-
-function renderClients() {
-  const list = data.clients.filter((c) => !c.archived).sort((a, b) => a.name.localeCompare(b.name));
-  const c = client(openClientId);
-  $('#clientsListWrap').hidden = !!c;
-  $('#clientDetail').hidden = !c;
-  $('#clientsEmpty').hidden = list.length > 0;
-  $('#clientsList').innerHTML = list.map((x) => {
-    const entries = clientEntries(x);
-    const unbilled = entries.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
-    const total = entries.reduce((s, e) => s + e.durationMs, 0);
-    const projects = clientProjects(x).filter((p) => !p.archived);
-    const timing = isRunning() && projects.some((p) => p.id === currentTask()?.projectId);
-    return `<li><button class="client-card" data-client="${x.id}">
-      <span class="client-name">${esc(x.name)}</span>
-      <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked</span>
-      <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${timing ? 'Timing now · ' : ''}${unbilled ? short(unbilled) + ' not billed yet' : 'All billed'}</span>
-    </button></li>`;
-  }).join('');
-  if (!c) { builtClientId = null; return; }
-  if (builtClientId !== c.id) buildClientPage(c);
-  renderClientWork(c);
+/* The client you're working for right now. Picked from the dropdown at the top of the Timer page. */
+function currentClient() {
+  const c = client(data.settings.clientId);
+  if (c && !c.archived) return c;
+  return data.clients.filter((x) => !x.archived).sort((a, b) => a.name.localeCompare(b.name))[0] || null;
 }
-
-/* The client page: everything is a field you can type in right away. Changes save as you type. */
-function linkRowHtml(l = { label: '', url: '' }) {
-  const href = safeUrl(l.url);
-  return `<div class="link-row">
-    <label>Name <input type="text" data-link="label" value="${esc(l.label)}" maxlength="60" placeholder="Brand guidelines"></label>
-    <label>Link <input type="text" data-link="url" value="${esc(l.url)}" maxlength="500" placeholder="Paste a Drive, Dropbox or Figma link"></label>
-    <a class="btn-small link-open" data-link-open href="${esc(href)}" target="_blank" rel="noopener noreferrer" ${href ? '' : 'hidden'}>Open</a>
-    <button type="button" class="icon-btn small" data-remove-link aria-label="Remove this link">✕</button>
-  </div>`;
+/** Does this task belong to the client on screen? (Tasks without a project show for everyone.) */
+function forClient(projectId, c = currentClient()) {
+  const p = project(projectId);
+  return !c || !p || p.client === c.name;
 }
-
-function buildClientPage(c) {
-  builtClientId = c.id;
-  $('#clientDetailBody').innerHTML = `
-    <div class="client-head">
-      <label class="visually-hidden" for="cName">Client name</label>
-      <input id="cName" class="client-title-input" data-field="name" value="${esc(c.name)}" maxlength="80" placeholder="Client name" autocomplete="off">
-      <p id="cNameMsg" class="field-msg" role="status"></p>
-      <div class="client-contact">
-        <label>Contact person <input type="text" data-field="contactName" value="${esc(c.contactName)}" maxlength="80" placeholder="Sam Lee"></label>
-        <label>Email <input type="email" data-field="email" value="${esc(c.email)}" maxlength="120" placeholder="sam@northwind.co"></label>
-      </div>
-    </div>
-
-    <div class="client-grid">
-      <section class="panel client-info">
-        <label class="field-title">What they're asking for
-          <textarea data-field="brief" rows="5" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…">${esc(c.brief)}</textarea></label>
-        <h3>Links &amp; files</h3>
-        <p class="hint">Brand guidelines, shared folders, mood boards. Paste the link to where the file lives.</p>
-        <div id="clientLinks" class="links-editor">${(c.links?.length ? c.links : [{ label: '', url: '' }]).map(linkRowHtml).join('')}</div>
-        <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
-        <label class="field-title">Notes
-          <textarea data-field="notes" rows="2" placeholder="Anything else to remember">${esc(c.notes)}</textarea></label>
-        <p class="hint">Everything here saves as you type.</p>
-        <button type="button" id="archiveClientBtn" class="btn-link btn-link-danger">Archive this client</button>
-      </section>
-
-      <section class="panel client-work">
-        <div id="clientTimer"></div>
-        <h3>Tasks</h3>
-        <form id="clientTaskForm" class="new-task">
-          <label class="visually-hidden" for="clientTaskName">What are you working on?</label>
-          <input id="clientTaskName" name="task" type="text" maxlength="120" placeholder="What are you working on?" autocomplete="off">
-          <label class="visually-hidden" for="clientTaskProject">Project</label>
-          <select id="clientTaskProject" name="projectId"></select>
-          <button class="btn-small btn-primary-small" type="submit">▶ Start timing</button>
-        </form>
-        <ul id="clientTasks" class="client-tasks"></ul>
-        <h3>Projects</h3>
-        <div id="clientProjectsBox"></div>
-        <h3>Money</h3>
-        <div id="clientMoney"></div>
-      </section>
-    </div>`;
-}
-
-/** The parts of the client page that change while you work: timer, tasks, projects, money. */
-function renderClientWork(c) {
-  const projects = clientProjects(c).filter((p) => !p.archived);
-  const ids = new Set(projects.map((p) => p.id));
-  const t = currentTask();
-  const mine = t && ids.has(t.projectId);
-  const running = isRunning();
-
-  // Timer: shows this client's task, or whatever is being timed for someone else (so nothing is hidden)
-  let head;
-  if (mine || hasTimer()) {
-    const p = project(t?.projectId);
-    const other = !mine && p ? ` · ${esc(p.client)}` : '';
-    head = `<div class="ct-task">${esc(t?.name || 'Untitled task')}<small>${p ? esc(p.name) : ''}${other}</small></div>`;
-  } else {
-    head = '<div class="ct-task">Not timing yet<small>Type a task below and press Start timing</small></div>';
-  }
-  $('#clientTimer').innerHTML = `<div class="client-timer ${running ? 'is-running' : ''}">
-      ${head}
-      <div class="ct-time" id="clientTime">${clock(mine || hasTimer() ? elapsed() : 0)}</div>
-      <div class="ct-controls">
-        <button type="button" class="btn btn-primary" data-ct="play">${running ? '❚❚ Pause' : (hasTimer() ? '▶ Resume' : '▶ Start')}</button>
-        <button type="button" class="btn" data-ct="stop" ${hasTimer() ? '' : 'disabled'}>■ Stop &amp; save</button>
-      </div>
-    </div>`;
-
-  // Task form: project picker only when there's more than one project
-  const sel = $('#clientTaskProject');
-  if (document.activeElement !== sel) {
-    const keep = sel.value;
-    sel.innerHTML = projects.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    if (projects.some((p) => p.id === keep)) sel.value = keep;
-    else if (mine) sel.value = t.projectId;
-  }
-  sel.hidden = projects.length < 2;
-
-  const tasks = openTasks().filter((x) => ids.has(x.projectId));
-  $('#clientTasks').innerHTML = tasks.map((x) => {
-    const on = x.id === data.current.taskId;
-    const live = on && running;
-    return `<li class="${on ? 'is-current' : ''}" style="--task-color:${esc(project(x.projectId)?.color || '#999')}">
-      <button class="ct-row" data-ct-task="${x.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(x.name)}">
-        <span class="mini-row-icon" aria-hidden="true">${live ? '❚❚' : '▶'}</span>
-        <span class="ct-row-text"><span class="todo-name">${esc(x.name)}</span>
-        <span class="todo-meta">${projects.length > 1 ? esc(project(x.projectId)?.name) + ' · ' : ''}<span data-todo-time="${x.id}">${short(todayMs(x.id))}</span> today</span></span>
-      </button>
-      <label class="ct-done"><input type="checkbox" data-ct-done="${x.id}"> Done</label>
-    </li>`;
-  }).join('') || '<li class="hint">No tasks yet. Timing the whole project? Just press Start timing.</li>';
-
-  $('#clientProjectsBox').innerHTML = `${projects.length ? `<ul class="client-projects">${projects.map((p) => {
-      const ms = data.entries.filter((e) => e.projectId === p.id).reduce((s, e) => s + e.durationMs, 0);
-      return `<li><span class="dot" style="background:${esc(p.color)}" aria-hidden="true"></span>
-        <span class="project-text"><span class="entry-task">${esc(p.name)}</span>
-        <span class="entry-meta">${BILLING_LABEL[p.billing]} · ${short(ms)} tracked</span></span>
-        <button class="btn-link" data-edit-project="${p.id}">Edit</button></li>`;
-    }).join('')}</ul>` : '<p class="hint">No project yet. One is made for you when you start timing.</p>'}
-    <button type="button" class="btn-small" data-new-project-for="${c.id}">+ New project</button>`;
-
-  const unbilled = clientEntries(c).filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
-  $('#clientMoney').innerHTML = `<p class="entry-meta">${short(unbilled)} not billed yet</p>
-    <button type="button" class="btn-small" data-invoice-client="${c.id}">Make an invoice</button>`;
-}
+const clientTasks = () => openTasks().filter((t) => forClient(t.projectId));
 
 /** A client with no project yet gets a simple hourly one, so you can just start timing. */
 function ensureClientProject(c) {
@@ -815,36 +687,86 @@ function ensureClientProject(c) {
   data.projects.push(np);
   return np;
 }
-function startForClient(c, name, projectId) {
-  const p = project(projectId) && project(projectId).client === c.name ? project(projectId) : ensureClientProject(c);
-  const t = addTask(name, p.id);
-  switchToTask(t.id, { start: true });
+/** Which project a new task goes to: the current task's (if it's this client's), else the client's first project. */
+function defaultProjectId() {
+  const c = currentClient();
+  const t = currentTask();
+  if (t && project(t.projectId) && forClient(t.projectId)) return t.projectId;
+  return c ? ensureClientProject(c).id : activeProjects()[0]?.id;
+}
+
+function pickClient(id) {
+  data.settings.clientId = id;
+  if (!hasTimer()) data.current.taskId = clientTasks()[0]?.id || null; // a running timer keeps running
+  if (data.invoice && !data.invoice.edited) data.invoice = null;
+  save(); renderAll();
 }
 
 function newClient() {
   let name = 'New client', n = 2;
   while (clientByName(name)) name = `New client ${n++}`;
   const c = ensureClient(name);
-  openClientId = c.id;
-  save(); renderAll();
+  data.settings.showClientInfo = true;
+  pickClient(c.id);
+  showView('timer');
   $('#cName').focus(); $('#cName').select();
 }
-$('#newClientBtn').addEventListener('click', newClient);
-$('#newClientBtn2').addEventListener('click', newClient);
 
-$('#clientsList').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-client]');
-  if (b) { openClientId = b.dataset.client; renderClients(); $('#clientBackBtn').focus(); }
+/* --- Client bar (top of the Timer page) --- */
+let builtClientId = null; // whose details are in the boxes (so typing is never interrupted)
+
+function linkRowHtml(l = { label: '', url: '' }) {
+  const href = safeUrl(l.url);
+  return `<div class="link-row">
+    <label>Name <input type="text" data-link="label" value="${esc(l.label)}" maxlength="60" placeholder="Brand guidelines"></label>
+    <label>Link <input type="text" data-link="url" value="${esc(l.url)}" maxlength="500" placeholder="Paste a Drive, Dropbox or Figma link"></label>
+    <a class="btn-small link-open" data-link-open href="${esc(href || '#')}" target="_blank" rel="noopener noreferrer" ${href ? '' : 'hidden'}>Open</a>
+    <button type="button" class="icon-btn small" data-remove-link aria-label="Remove this link">✕</button>
+  </div>`;
+}
+
+function renderClientBar() {
+  const c = currentClient();
+  const list = data.clients.filter((x) => !x.archived).sort((a, b) => a.name.localeCompare(b.name));
+  const sel = $('#clientSelect');
+  if (document.activeElement !== sel) {
+    sel.innerHTML = list.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')
+      + '<option value="__new">+ New client…</option>';
+    sel.value = c ? c.id : '__new';
+  }
+  const open = data.settings.showClientInfo !== false && !!c;
+  $('#clientInfo').hidden = !open;
+  $('#clientInfoToggle').hidden = !c;
+  $('#clientInfoToggle').setAttribute('aria-expanded', open);
+  $('#clientInfoToggle').textContent = open ? 'Hide brief & links' : 'Show brief & links';
+  // one-line summary when the details are folded away
+  const links = (c?.links || []).filter((l) => safeUrl(l.url));
+  const firstLine = (c?.brief || '').split('\n').find((x) => x.trim()) || '';
+  $('#clientSummary').textContent = !c || open ? '' : [firstLine.length > 70 ? firstLine.slice(0, 70) + '…' : firstLine, links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'No brief yet';
+  if (!c) { builtClientId = null; return; }
+  if (builtClientId === c.id) return;
+  builtClientId = c.id;
+  const f = $('#clientInfo');
+  ['name', 'contactName', 'email', 'brief', 'notes'].forEach((k) => { $(`[data-field=${k}]`, f).value = c[k] || ''; });
+  $('#cNameMsg').textContent = '';
+  $('#clientLinks').innerHTML = (c.links?.length ? c.links : [{ label: '', url: '' }]).map(linkRowHtml).join('');
+}
+
+$('#clientSelect').addEventListener('change', (ev) => {
+  if (ev.target.value === '__new') return void newClient();
+  pickClient(ev.target.value);
 });
-$('#clientBackBtn').addEventListener('click', () => { openClientId = null; renderClients(); });
+$('#clientInfoToggle').addEventListener('click', () => {
+  data.settings.showClientInfo = data.settings.showClientInfo === false;
+  save(); renderClientBar();
+});
 
-const clientBody = $('#clientDetailBody');
 function saveLinks(c) {
   c.links = $$('#clientLinks .link-row').map((row) => ({ label: $('[data-link=label]', row).value.trim(), url: $('[data-link=url]', row).value.trim() })).filter((l) => l.url || l.label);
   save();
 }
-clientBody.addEventListener('input', (ev) => {
-  const c = client(openClientId);
+$('#clientInfo').addEventListener('input', (ev) => {
+  const c = currentClient();
   if (!c) return;
   const f = ev.target.dataset.field;
   if (f === 'name') {
@@ -854,7 +776,10 @@ clientBody.addEventListener('input', (ev) => {
     $('#cNameMsg').textContent = msg;
     if (msg) return;
     data.projects.forEach((p) => { if (p.client === c.name) p.client = name; }); // renaming a client renames it on its projects
+    if (data.invoice?.client === c.name) data.invoice.client = name;
     c.name = name;
+    const opt = $(`#clientSelect option[value="${c.id}"]`);
+    if (opt) opt.textContent = name;
     save();
   } else if (f) {
     c[f] = ev.target.value;
@@ -867,64 +792,69 @@ clientBody.addEventListener('input', (ev) => {
     saveLinks(c);
   }
 });
-clientBody.addEventListener('change', (ev) => {
-  const c = client(openClientId);
-  if (!c) return;
-  if (ev.target.dataset.field === 'name') { ev.target.value = c.name; $('#cNameMsg').textContent = ''; renderAll(); return; }
-  const done = ev.target.closest('[data-ct-done]');
-  if (done) {
-    const t = task(done.dataset.ctDone);
-    if (t.id === data.current.taskId && hasTimer()) stop({ quiet: true }); // finishing a task saves its time
-    t.done = true;
-    if (t.id === data.current.taskId) data.current.taskId = null;
-    save(); renderAll();
-  }
+$('#clientInfo').addEventListener('change', (ev) => {
+  if (ev.target.dataset.field !== 'name') return;
+  ev.target.value = currentClient()?.name || '';
+  $('#cNameMsg').textContent = '';
+  renderAll();
 });
-clientBody.addEventListener('click', (ev) => {
-  const c = client(openClientId);
+$('#clientInfo').addEventListener('click', (ev) => {
+  const c = currentClient();
   if (!c) return;
-  const ct = ev.target.closest('[data-ct]');
-  if (ct) {
-    if (ct.dataset.ct === 'stop') return void stop();
-    const mine = clientProjects(c).some((p) => p.id === currentTask()?.projectId);
-    if (mine || hasTimer()) return void play();
-    return void startForClient(c, $('#clientTaskName').value.trim(), $('#clientTaskProject').value);
-  }
-  const row = ev.target.closest('[data-ct-task]');
-  if (row) {
-    if (row.dataset.ctTask === data.current.taskId && isRunning()) pause();
-    else switchToTask(row.dataset.ctTask, { start: true });
-    return;
-  }
   if (ev.target.closest('#addLinkBtn')) {
     $('#clientLinks').insertAdjacentHTML('beforeend', linkRowHtml());
     $('#clientLinks .link-row:last-child input').focus();
     return;
   }
   const rm = ev.target.closest('[data-remove-link]');
-  if (rm) { rm.closest('.link-row').remove(); saveLinks(c); return; }
-  if (ev.target.closest('#archiveClientBtn')) {
-    if (!confirm(`Archive ${c.name}? Their projects and time stay, they just leave this list.`)) return;
-    c.archived = true; openClientId = null;
-    save(); renderAll();
-    return;
-  }
-  const ep = ev.target.closest('[data-edit-project]');
-  if (ep) return void openProjectDialog(ep.dataset.editProject);
-  const np = ev.target.closest('[data-new-project-for]');
-  if (np) { openProjectDialog(null); $('#projectForm').client.value = c.name; return; }
-  if (ev.target.closest('[data-invoice-client]')) {
-    data.invoice = null; showView('invoice'); $('#invClient').value = c.name; buildInvoice(); renderInvoice();
-  }
+  if (rm) { rm.closest('.link-row').remove(); saveLinks(c); }
 });
-clientBody.addEventListener('submit', (ev) => {
-  if (ev.target.id !== 'clientTaskForm') return;
-  ev.preventDefault();
-  const c = client(openClientId);
-  const input = $('#clientTaskName');
-  startForClient(c, input.value.trim(), $('#clientTaskProject').value);
-  input.value = '';
+
+/* --- Clients tab: an archive of everyone you've worked with --- */
+function clientCardHtml(x) {
+  const entries = clientEntries(x);
+  const unbilled = entries.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
+  const total = entries.reduce((s, e) => s + e.durationMs, 0);
+  const projects = clientProjects(x);
+  const last = entries.reduce((m, e) => Math.max(m, e.start), 0);
+  return `<li class="client-card">
+    <span class="client-name">${esc(x.name)}</span>
+    <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
+    <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
+    <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${unbilled ? short(unbilled) + ' not billed yet' : 'All billed'}</span>
+    <span class="card-actions">
+      ${x.archived
+        ? `<button class="btn-small" data-restore-client="${x.id}">Restore</button>`
+        : `<button class="btn-small btn-primary-small" data-open-client="${x.id}">Open in Timer</button>
+           <button class="btn-link btn-link-muted" data-archive-client="${x.id}">Archive</button>`}
+    </span>
+  </li>`;
+}
+function renderClients() {
+  renderClientBar();
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const active = data.clients.filter((c) => !c.archived).sort(byName);
+  const archived = data.clients.filter((c) => c.archived).sort(byName);
+  $('#clientsList').innerHTML = active.map(clientCardHtml).join('') || '<li class="hint">No clients yet. Add one from the Client menu on the Timer page.</li>';
+  $('#archivedClientsWrap').hidden = !archived.length;
+  $('#archivedClientsCount').textContent = archived.length;
+  $('#archivedClientsList').innerHTML = archived.map(clientCardHtml).join('');
+}
+$('#view-clients').addEventListener('click', (ev) => {
+  const o = ev.target.closest('[data-open-client]');
+  if (o) { pickClient(o.dataset.openClient); showView('timer'); return; }
+  const a = ev.target.closest('[data-archive-client]');
+  if (a) {
+    const c = client(a.dataset.archiveClient);
+    if (!confirm(`Archive ${c.name}? Their projects and time stay; they just leave the Client menu. You can restore them here.`)) return;
+    c.archived = true;
+    if (data.settings.clientId === c.id) data.settings.clientId = null;
+    save(); renderAll(); return;
+  }
+  const r = ev.target.closest('[data-restore-client]');
+  if (r) { client(r.dataset.restoreClient).archived = false; save(); renderAll(); }
 });
+$('#newClientBtn').addEventListener('click', newClient);
 
 /* ---------- Start fresh: clear the timer, to-dos and session ---------- */
 function openResetDialog() {
@@ -953,7 +883,7 @@ const BILLING_LABEL = { hourly: 'Hourly', retainer: 'Monthly retainer', flat: 'F
 
 function renderProjects() {
   const list = [...data.projects].sort((a, b) => a.archived - b.archived || a.client.localeCompare(b.client));
-  $('#projectsList').innerHTML = list.map((p) => {
+  const rowHtml = (p) => {
     const used = hours(monthMs(p.id));
     let detail, meter = '';
     if (p.billing === 'retainer') {
@@ -970,11 +900,16 @@ function renderProjects() {
       <span class="dot" style="background:${esc(p.color)}" aria-hidden="true"></span>
       <span class="project-text">
         <span class="entry-task">${esc(p.name)} <span class="entry-meta">· ${esc(p.client)}</span></span>
-        <span class="entry-meta"><strong>${BILLING_LABEL[p.billing]}</strong> · ${detail}${p.archived ? ' · archived' : ''}</span>
+        <span class="entry-meta"><strong>${BILLING_LABEL[p.billing]}</strong> · ${detail}${p.archived ? ' · finished' : ''}</span>
         <span class="entry-meta">Services: ${services}</span>${meter}
       </span>
     </button></li>`;
-  }).join('');
+  };
+  $('#projectsList').innerHTML = list.filter((p) => !p.archived).map(rowHtml).join('') || '<li class="hint">No active projects.</li>';
+  const fin = list.filter((p) => p.archived);
+  $('#finishedWrap').hidden = !fin.length;
+  $('#finishedCount').textContent = fin.length;
+  $('#finishedProjectsList').innerHTML = fin.map(rowHtml).join('');
   $('#clientSuggestions').innerHTML = clients().map((c) => `<option value="${esc(c)}">`).join('');
 }
 
@@ -1007,7 +942,7 @@ function openProjectDialog(id) {
   const services = p ? p.services : [{ id: uid(), name: 'Design', type: 'hourly', amount: data.settings.defaultRate || 0 }];
   $('#servicesEditor').innerHTML = services.map(serviceRowHtml).join('');
   $('#archiveProjectBtn').hidden = !p;
-  $('#archiveProjectBtn').textContent = p && p.archived ? 'Unarchive' : 'Archive';
+  $('#archiveProjectBtn').textContent = p && p.archived ? 'Move back to active' : 'Mark as finished';
   toggleBillingFields();
   $('#projectDialog').showModal();
 }
@@ -1055,7 +990,7 @@ $('#archiveProjectBtn').addEventListener('click', () => {
   if (p) { p.archived = !p.archived; save(); renderAll(); }
   $('#projectDialog').close();
 });
-$('#addProjectBtn').addEventListener('click', () => openProjectDialog(null));
+$('#addProjectBtn').addEventListener('click', () => { openProjectDialog(null); $('#projectForm').client.value = currentClient()?.name || ''; });
 $('#projectsList').addEventListener('click', (ev) => {
   const row = ev.target.closest('.project-row');
   if (row) openProjectDialog(row.dataset.id);
@@ -1172,7 +1107,7 @@ function invoiceTotals(inv) {
 function renderInvoice() {
   $('#invDetail').value = data.settings.invoiceDetail || 'summary';
   const sel = $('#invClient');
-  const keep = data.invoice?.client || sel.value;
+  const keep = data.invoice?.client || currentClient()?.name || sel.value;
   sel.innerHTML = clients().map((c) => `<option>${esc(c)}</option>`).join('');
   if (keep && clients().includes(keep)) sel.value = keep;
   if (!clients().length) { $('#invoiceSheet').innerHTML = '<p class="empty">Add a project with a client first (Projects tab).</p>'; return; }
@@ -1391,7 +1326,7 @@ function renderMini() {
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
   $('[data-mini=stop]', d).disabled = !hasTimer();
-  const list = openTasks();
+  const list = clientTasks();
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
     miniTabsKey = key;
@@ -1434,7 +1369,7 @@ document.addEventListener('keydown', (ev) => {
 });
 
 function renderAll() {
-  if (!task(data.current.taskId) && openTasks().length) data.current.taskId = openTasks()[0].id;
+  if (!task(data.current.taskId) && clientTasks().length) data.current.taskId = clientTasks()[0].id;
   renderTimerControls();
   renderTodos();
   renderSession();
