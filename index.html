@@ -138,6 +138,11 @@
       <h2>Invoice builder</h2>
       <div class="form-grid">
         <label>Client <select id="invClient"></select></label>
+        <fieldset class="inv-include">
+          <legend>Include</legend>
+          <label class="check"><input type="checkbox" id="invIncUnbilled" checked> Unbilled time</label>
+          <label class="check"><input type="checkbox" id="invIncBilled"> Already billed time</label>
+        </fieldset>
         <label>Detail
           <select id="invDetail">
             <option value="summary">Simple: one line per project</option>
@@ -146,7 +151,7 @@
         <label>From <input type="date" id="invFrom"></label>
         <label>To <input type="date" id="invTo"></label>
       </div>
-      <p class="hint">Rates come from each project's services (Project list). Your name, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it. Only time that hasn't been billed yet is included.</p>
+      <p class="hint">Rates come from each project's services (Project list). Your name, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
     </section>
 
     <!-- This block is what gets printed / saved as PDF. Every field is editable. -->
@@ -157,7 +162,7 @@
       <span class="spacer"></span>
       <button id="printInvoiceBtn" class="btn btn-primary">Save as PDF / Print</button>
     </div>
-    <p class="hint no-print">Saving or printing marks this time as billed, so it won't show up on your next invoice.</p>
+    <p class="hint no-print">Saving or printing marks the unbilled time on it as billed, so it won't show up as unbilled next time.</p>
     <p id="billedNote" class="billed-note no-print" role="status" hidden>
       <span id="billedNoteText"></span>
       <button id="undoBilledBtn" class="btn-link">Undo</button>

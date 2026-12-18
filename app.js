@@ -989,7 +989,7 @@ function invoiceEntries() {
   const to = $('#invTo').value ? fromDateInput($('#invTo').value).setHours(23, 59, 59, 999) : Infinity;
   return data.entries.filter((e) => {
     const p = project(e.projectId);
-    return p && p.client === client && e.start >= from && e.start <= to && !e.billed;
+    return p && p.client === client && e.start >= from && e.start <= to && (e.billed ? $('#invIncBilled').checked : $('#invIncUnbilled').checked);
   });
 }
 
@@ -1181,7 +1181,7 @@ function maybeRebuild() {
   buildInvoice(); renderInvoice();
 }
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
-['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
+['#invClient', '#invFrom', '#invTo', '#invDetail', '#invIncUnbilled', '#invIncBilled'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
 $('#rebuildInvoiceBtn').addEventListener('click', maybeRebuild);
 // Save as PDF / Print: afterwards the time on this invoice counts as billed (with an Undo), so it's never billed twice.
 let lastBilled = null;

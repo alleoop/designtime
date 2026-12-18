@@ -444,3 +444,6 @@ li.client-card:hover { outline: none; }
 .billed-note { background: var(--accent-soft); padding: 10px 14px; border-radius: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .billed-note[hidden] { display: none; }
 .tab { white-space: nowrap; }
+
+.inv-include { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.inv-include legend { font-size: 0.85rem; color: var(--muted); padding: 0; margin-bottom: 4px; width: 100%; }
