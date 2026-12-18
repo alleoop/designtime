@@ -185,10 +185,6 @@ body:has(#view-timer.is-active) { max-width: 1040px; }
 .entry-task { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry-meta { color: var(--muted); font-size: 0.8rem; }
 .entry-time { font-variant-numeric: tabular-nums; font-weight: 600; }
-.resume-btn {
-  border: 0; background: var(--accent-soft); color: var(--accent); width: 32px; height: 32px;
-  border-radius: 50%; cursor: pointer; flex: none;
-}
 
 /* Billed / unbilled switch */
 .bill-toggle { display: flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; padding: 4px; flex: none; }

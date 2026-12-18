@@ -98,6 +98,18 @@ function migrate(d) {
     d.session = { active: false, name: '', taskIds: [], startedAt: Date.now() };
   }
   for (const t of d.tasks) { if (t.done === undefined) t.done = false; }
+  // Tidy the time log: rows for the same task on the same day (unbilled) become one row.
+  const keep = new Map();
+  d.entries = d.entries.filter((e) => {
+    if (e.billed || !e.taskId) return true;
+    const day = new Date(e.start); day.setHours(0, 0, 0, 0);
+    const key = [e.taskId, day.getTime(), e.projectId, e.serviceId, e.rate ?? null].join('|');
+    const first = keep.get(key);
+    if (!first) { keep.set(key, e); return true; }
+    first.durationMs += e.durationMs; first.start = Math.min(first.start, e.start);
+    if (e.notes) first.notes = [first.notes, e.notes].filter(Boolean).join(' / ');
+    return false;
+  });
   d.version = 2;
   return d;
 }
@@ -121,6 +133,7 @@ function clock(ms) {
 }
 /** 5400000 ms -> "1h 30m" */
 function short(ms) {
+  if (ms < 60000) return ms < 1000 ? '0m' : `${Math.floor(ms / 1000)}s`;
   const m = Math.round(ms / 60000);
   const h = Math.floor(m / 60);
   if (h === 0) return `${m}m`;
@@ -245,9 +258,14 @@ function stop({ quiet = false } = {}) {
   if (!hasTimer()) return null;
   const t = ensureTask();
   const ms = elapsed();
-  const entry = { id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
-    start: data.current.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false };
-  data.entries.unshift(entry);
+  // One row per task per day: if this task already has unbilled time today, add to it instead of making a new row.
+  let entry = data.entries.find((e) => e.taskId === t.id && !e.billed && e.start >= startOf('today') && e.projectId === t.projectId && e.serviceId === t.serviceId && (e.rate ?? null) === (t.rate ?? null));
+  if (entry) { entry.durationMs += ms; entry.task = t.name; }
+  else {
+    entry = { id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
+      start: data.current.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false };
+    data.entries.unshift(entry);
+  }
   data.current = { taskId: t.id, startedAt: null, accumulatedMs: 0, firstStart: null };
   save(); renderAll();
   if (!quiet && hours(ms) >= LONG_SESSION_HOURS) {
@@ -528,15 +546,6 @@ $('#entriesList').addEventListener('click', (ev) => {
     const e = data.entries.find((x) => x.id === bill.dataset.bill);
     e.billed = !e.billed; save(); renderEntries(); renderProjects();
     $(`[data-bill="${e.id}"]`)?.focus();
-    return;
-  }
-  const resume = ev.target.closest('[data-resume]');
-  if (resume) {
-    const e = data.entries.find((x) => x.id === resume.dataset.resume);
-    // Reuse the to-do if it still exists (bringing it back if done or deleted), otherwise add it again.
-    let t = task(e.taskId) || data.tasks.find((x) => x.name === e.task && x.projectId === e.projectId);
-    if (t) { t.archived = false; t.done = false; } else t = addTask(e.task, e.projectId, e.serviceId, e.rate ?? null);
-    switchToTask(t.id, { start: true });
     return;
   }
   const edit = ev.target.closest('[data-edit]');
@@ -972,7 +981,12 @@ $('#installBtn').addEventListener('click', async () => {
   if (!installPrompt) return;
   installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('#installBtn').hidden = true;
 });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').then((reg) => reg.update());
+  // When a new version of the app arrives, reload once so you're never stuck on an old copy.
+  let reloaded = !navigator.serviceWorker.controller; // first visit: nothing old to replace
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !document.querySelector('dialog[open]')) { reloaded = true; location.reload(); }  }); // your timer survives a reload
+}
 
 // Mini timer that floats above Figma, Photoshop, etc. (Chrome & Edge "Document Picture-in-Picture").
 let miniWin = null;
