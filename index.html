@@ -15,6 +15,7 @@
   <!--
     HOW THIS PAGE IS ORGANISED
     1. Top bar: app name, tabs, pop-out / install / settings buttons
+    1b. "Clients" view (landing page): clients, their brief, links, projects
     2. "Timer" view: big timer + controls, optional session, to-do list, time log
     3. "Invoice" view: pick a client, then edit the invoice however you like
     4. "Projects" view: clients/projects, how each is billed, and its services & rates
@@ -26,7 +27,8 @@
   <header class="topbar">
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
-      <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
+      <button class="tab is-active" data-view="clients" aria-current="page">Clients</button>
+      <button class="tab" data-view="timer">Timer</button>
       <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="projects">Projects</button>
     </nav>
@@ -37,9 +39,34 @@
     </div>
   </header>
 
+  <!-- ================= CLIENTS VIEW (landing page) ================= -->
+  <main id="view-clients" class="view is-active">
+    <div id="clientsListWrap">
+      <div class="section-head page-head">
+        <h2>Clients</h2>
+        <button id="newClientBtn" class="btn btn-primary">+ New client</button>
+      </div>
+      <div id="clientsEmpty" class="panel start-here">
+        <h2>Got a new client? Start here.</h2>
+        <ol>
+          <li><strong>Add the client</strong>: who they are, what they're asking for, and links to their brand guidelines or files.</li>
+          <li><strong>Time your work</strong>: start the timer for the project, or for each task if you want a breakdown.</li>
+          <li><strong>Send the invoice</strong>: your tracked hours turn into an invoice you can edit.</li>
+        </ol>
+        <button id="newClientBtn2" class="btn btn-primary">+ Add your first client</button>
+      </div>
+      <ul id="clientsList" class="clients-list"></ul>
+    </div>
+
+    <div id="clientDetail" hidden>
+      <button id="clientBackBtn" class="btn-link">← All clients</button>
+      <div id="clientDetailBody"></div>
+    </div>
+  </main>
+
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
-  <main id="view-timer" class="view is-active timer-layout">
+  <main id="view-timer" class="view timer-layout">
    <div class="col-left">
     <section class="timer-card" aria-label="Active task">
       <div class="card-top">
@@ -143,6 +170,11 @@
       <div class="form-grid">
         <label>Client <select id="invClient"></select></label>
         <label class="check"><input type="checkbox" id="invUnbilledOnly" checked> Only unbilled time</label>
+        <label>Detail
+          <select id="invDetail">
+            <option value="summary">Simple: one line per project</option>
+            <option value="itemised">Itemised: every task listed</option>
+          </select></label>
         <label>From <input type="date" id="invFrom"></label>
         <label>To <input type="date" id="invTo"></label>
       </div>
@@ -226,6 +258,36 @@
   </main>
 
   <!-- ================= DIALOGS ================= -->
+  <dialog id="clientDialog" aria-labelledby="clientDialogTitle">
+    <form method="dialog" id="clientForm">
+      <h3 id="clientDialogTitle">New client</h3>
+      <label>Client name <input type="text" name="name" required maxlength="80" placeholder="Northwind Co."></label>
+      <div class="form-grid">
+        <label>Contact person <input type="text" name="contactName" maxlength="80" placeholder="Sam Lee"></label>
+        <label>Email <input type="email" name="email" maxlength="120" placeholder="sam@northwind.co"></label>
+      </div>
+      <label>What are they asking for?
+        <textarea name="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
+      <fieldset>
+        <legend>Links &amp; files</legend>
+        <p class="hint">Brand guidelines, shared folders, mood boards. Paste a link to where the file lives (Google Drive, Dropbox, Figma…).</p>
+        <div id="clientLinks" class="links-editor"></div>
+        <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
+      </fieldset>
+      <label>Notes <textarea name="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
+      <div id="firstProjectWrap">
+        <label>First project (optional) <input type="text" name="firstProject" maxlength="80" placeholder="Brand refresh"></label>
+        <p class="hint">Billed by the hour at your default rate. You can change it later in Projects.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger" id="archiveClientBtn">Archive</button>
+        <span class="spacer"></span>
+        <button value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="sessionDialog" aria-labelledby="sessionDialogTitle">
     <form method="dialog" id="sessionForm">
       <h3 id="sessionDialogTitle">Pick up to 4 tasks for this session</h3>
@@ -346,17 +408,11 @@
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
         <button class="btn-round" data-mini="stop" aria-label="Stop and save time">■</button>
       </div>
-      <div class="mini-tabs" data-mini="tabs" role="group" aria-label="Tasks"></div>
-      <form class="mini-new" data-mini="newform" hidden>
-        <label class="visually-hidden" for="miniNewName">New task name (optional)</label>
-        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="Name (or leave blank)">
-        <button class="btn-small" type="submit">Add</button>
+      <ul class="mini-list" data-mini="list" aria-label="Your tasks: press one to time it"></ul>
+      <form class="mini-new" data-mini="newform">
+        <label class="visually-hidden" for="miniNewName">Add a task</label>
+        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a task">
       </form>
-      <label class="switch-row mini-auto">
-        <input type="checkbox" data-mini="auto" role="switch">
-        <span class="switch-ui" aria-hidden="true"></span>
-        <span>Auto-start on switch</span>
-      </label>
     </div>
   </template>
 
