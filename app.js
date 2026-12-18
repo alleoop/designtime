@@ -150,6 +150,7 @@ function parseDuration(text) {
   if ((m = t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/))) return ((+m[1] * 60 + +m[2]) * 60 + (+m[3] || 0)) * 1000;
   if ((m = t.match(/^(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/))) return (parseFloat(m[1]) * 60 + (+m[2] || 0)) * 60000;
   if ((m = t.match(/^(\d+(?:\.\d+)?)\s*m(?:in(?:utes?)?)?$/))) return parseFloat(m[1]) * 60000;
+  if ((m = t.match(/^(\d+)\s*s(?:ec(?:onds?)?)?$/))) return +m[1] * 1000;
   if ((m = t.match(/^(\d+(?:\.\d+)?)$/))) return parseFloat(m[1]) * 3600000; // plain number = hours
   return null;
 }
@@ -323,7 +324,7 @@ function renderTimerControls() {
   const running = isRunning();
   if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
   $('#projectSelect').innerHTML = projectOptions(t ? t.projectId : activeProjects()[0]?.id, false, true) || '<option value="">No projects yet</option>';
-  $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null, true);
+  $('#serviceSelect').innerHTML = serviceOptions($('#projectSelect').value, t ? t.serviceId : null, true) + '<option value="__new">+ New or edit service…</option>';
   const p = project($('#projectSelect').value);
   $('#projectSelect').title = p ? `${p.name} · ${p.client}` : ''; // full name on hover
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
@@ -354,7 +355,9 @@ $('#projectSelect').addEventListener('change', (ev) => {
   save(); renderAll();
 });
 $('#serviceSelect').addEventListener('change', (ev) => {
-  const t = ensureTask(); t.serviceId = ev.target.value; t.rate = null; save(); renderAll();
+  const t = ensureTask();
+  if (ev.target.value === '__new') { save(); renderAll(); openTaskDialog(t.id); $('#taskForm').serviceName.select(); return; }
+  t.serviceId = ev.target.value; t.rate = null; save(); renderAll();
 });
 $('#autoStartToggle').addEventListener('change', (ev) => { data.settings.autoStart = ev.target.checked; save(); renderAll(); });
 
@@ -475,31 +478,55 @@ function openTaskDialog(id) {
   f.name.value = t ? t.name : '';
   const pid = t ? t.projectId : (currentTask()?.projectId || activeProjects()[0]?.id);
   f.projectId.innerHTML = projectOptions(pid);
-  f.serviceId.innerHTML = serviceOptions(f.projectId.value, t ? t.serviceId : null);
-  syncRateField(f, t ? t.rate : null);
+  fillServiceFields(f, t || { projectId: f.projectId.value, serviceId: null, rate: null });
   $('#removeTaskBtn').hidden = !t;
   $('#taskDialog').showModal();
 }
-/** Fills a dialog's rate box: the custom rate if there is one, otherwise the chosen service's rate. */
-function syncRateField(f, custom) {
-  const fake = { projectId: f.projectId.value, serviceId: f.serviceId.value, rate: custom };
-  f.rate.value = rateOf(fake);
-  f.rate.dataset.serviceRate = rateOf({ ...fake, rate: null });
-  $('[data-rate-unit]', f).textContent = unitOf(fake);
+/* --- Service fields in the task and entry dialogs: type a service, choose per hour or flat fee, set the amount --- */
+function fillServiceFields(f, x) {
+  const p = project(f.projectId.value);
+  const s = p && x.projectId === p.id ? service(p, x.serviceId) : p?.services[0];
+  f.serviceName.value = s ? s.name : '';
+  f.serviceType.value = s ? s.type : 'hourly';
+  f.amount.value = s ? rateOf({ projectId: p.id, serviceId: s.id, rate: x.rate }) : (data.settings.defaultRate || '');
+  $('datalist', f).innerHTML = (p?.services || []).map((sv) => `<option value="${esc(sv.name)}">`).join('');
+  explainServiceType(f);
 }
-/** Only keep a custom rate when it differs from the service's rate. */
-function customRate(f) {
-  return f.rate.value !== '' && +f.rate.value !== +f.rate.dataset.serviceRate ? +f.rate.value : null;
+function explainServiceType(f) {
+  const flat = f.serviceType.value === 'flat';
+  $('[data-amount-label]', f).textContent = flat ? 'Price (one fixed amount)' : 'Rate per hour';
+  $('[data-type-help]', f).textContent = flat
+    ? 'Flat fee: the client pays one fixed price, however long it takes. Your time is still tracked so you can see if it was worth it.'
+    : 'Per hour: the invoice charges the time you track × this rate.';
+}
+/** Finds the service by name and type in the project, or adds it as a new service. Returns { serviceId, rate }. */
+function resolveService(f) {
+  const p = project(f.projectId.value);
+  if (!p) return { serviceId: null, rate: null };
+  const name = f.serviceName.value.trim() || (p.services[0]?.name ?? 'Service');
+  const type = f.serviceType.value;
+  const amount = f.amount.value === '' ? null : +f.amount.value;
+  let s = p.services.find((sv) => sv.name.toLowerCase() === name.toLowerCase() && sv.type === type);
+  if (!s) { s = { id: uid(), name, type, amount: amount ?? 0 }; p.services.push(s); }
+  // A different amount only for this task/entry is kept as its own rate; the service itself is left alone.
+  return { serviceId: s.id, rate: amount !== null && amount !== +s.amount ? amount : null };
 }
 for (const f of [$('#taskForm'), $('#entryForm')]) {
-  f.projectId.addEventListener('change', () => { f.serviceId.innerHTML = serviceOptions(f.projectId.value); syncRateField(f, null); });
-  f.serviceId.addEventListener('change', () => syncRateField(f, null));
+  f.projectId.addEventListener('change', () => fillServiceFields(f, { projectId: f.projectId.value, serviceId: null, rate: null }));
+  f.serviceName.addEventListener('change', () => {
+    // picked an existing service? fill in how it's charged and its amount
+    const p = project(f.projectId.value);
+    const s = p?.services.find((sv) => sv.name.toLowerCase() === f.serviceName.value.trim().toLowerCase());
+    if (s) { f.serviceType.value = s.type; f.amount.value = s.amount; explainServiceType(f); }
+  });
+  $$('[name=serviceType]', f).forEach((radio) => radio.addEventListener('change', () => explainServiceType(f)));
 }
 $('#taskForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
-  const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value, f.serviceId.value);
-  Object.assign(t, { name: f.name.value.trim() || 'Untitled task', projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f) });
+  const svc = resolveService(f);
+  const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value, svc.serviceId);
+  Object.assign(t, { name: f.name.value.trim() || 'Untitled task', projectId: f.projectId.value, ...svc });
   save(); renderAll();
 });
 $('#removeTaskBtn').addEventListener('click', () => {
@@ -564,8 +591,7 @@ function openEntryDialog(id, note) {
   $('#deleteEntryBtn').hidden = !e;
   f.task.value = e ? e.task : (t ? t.name : '');
   f.projectId.innerHTML = projectOptions(e ? e.projectId : t?.projectId || activeProjects()[0]?.id, true);
-  f.serviceId.innerHTML = serviceOptions(f.projectId.value, e ? e.serviceId : t?.serviceId);
-  syncRateField(f, e ? e.rate : null);
+  fillServiceFields(f, e || { projectId: f.projectId.value, serviceId: t?.serviceId, rate: null });
   f.date.value = dateInputValue(e ? e.start : Date.now());
   f.duration.value = e ? short(e.durationMs) : '';
   f.notes.value = e ? e.notes || '' : '';
@@ -584,7 +610,7 @@ $('#entryForm').addEventListener('submit', (ev) => {
   const keepTime = e.start ? new Date(e.start) : new Date(Date.now() - ms); // new entries count as "just finished"
   day.setHours(keepTime.getHours(), keepTime.getMinutes());
   const t = data.tasks.find((x) => x.name === f.task.value.trim() && x.projectId === f.projectId.value);
-  Object.assign(e, { task: f.task.value.trim(), taskId: t ? t.id : null, projectId: f.projectId.value, serviceId: f.serviceId.value, rate: customRate(f),
+  Object.assign(e, { task: f.task.value.trim(), taskId: t ? t.id : null, projectId: f.projectId.value, ...resolveService(f),
     start: day.getTime(), durationMs: ms, notes: f.notes.value.trim(), billed: f.billed.checked });
   save(); renderAll();
 });

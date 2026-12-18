@@ -245,10 +245,18 @@
       <h3 id="taskDialogTitle">Task</h3>
       <label>Task name <input type="text" name="name" required maxlength="120" placeholder="Logo sketches"></label>
       <label>Project <select name="projectId"></select></label>
-      <label>Service <select name="serviceId"></select></label>
-      <label><span>Rate for this task <span data-rate-unit>(per hour)</span></span>
-        <input type="number" name="rate" min="0" step="0.01"></label>
-      <p class="hint">Starts at the service's rate. Change it to charge this task differently. To change it for every task, edit the service in Projects.</p>
+      <fieldset class="service-fields">
+        <legend>Service</legend>
+        <p class="hint">The kind of work, like "Logo design" or "Social post pack". It decides how this is charged on the invoice. Pick one you've used before or type a new one; new ones are saved to the project for next time.</p>
+        <label>Service name <input type="text" name="serviceName" list="taskSvcList" maxlength="60" placeholder="e.g. Logo design" autocomplete="off"></label>
+        <datalist id="taskSvcList"></datalist>
+        <div class="seg" role="radiogroup" aria-label="How it's charged">
+          <label><input type="radio" name="serviceType" value="hourly" checked> Per hour</label>
+          <label><input type="radio" name="serviceType" value="flat"> Flat fee</label>
+        </div>
+        <p class="hint" data-type-help></p>
+        <label><span data-amount-label>Rate per hour</span> <input type="number" name="amount" min="0" step="0.01" placeholder="75"></label>
+      </fieldset>
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="removeTaskBtn">Delete task</button>
         <span class="spacer"></span>
@@ -264,8 +272,18 @@
       <p id="entryDialogNote" class="hint" hidden></p>
       <label>Task <input type="text" name="task" required maxlength="120"></label>
       <label>Project <select name="projectId"></select></label>
-      <label>Service <select name="serviceId"></select></label>
-      <label><span>Rate <span data-rate-unit>(per hour)</span></span> <input type="number" name="rate" min="0" step="0.01"></label>
+      <fieldset class="service-fields">
+        <legend>Service</legend>
+        <p class="hint">The kind of work, like "Logo design" or "Social post pack". It decides how this is charged on the invoice. Pick one you've used before or type a new one; new ones are saved to the project for next time.</p>
+        <label>Service name <input type="text" name="serviceName" list="entrySvcList" maxlength="60" placeholder="e.g. Logo design" autocomplete="off"></label>
+        <datalist id="entrySvcList"></datalist>
+        <div class="seg" role="radiogroup" aria-label="How it's charged">
+          <label><input type="radio" name="serviceType" value="hourly" checked> Per hour</label>
+          <label><input type="radio" name="serviceType" value="flat"> Flat fee</label>
+        </div>
+        <p class="hint" data-type-help></p>
+        <label><span data-amount-label>Rate per hour</span> <input type="number" name="amount" min="0" step="0.01" placeholder="75"></label>
+      </fieldset>
       <label>Date <input type="date" name="date" required></label>
       <label>Time spent <input type="text" name="duration" placeholder="1:30 or 90m or 1.5h" required></label>
       <label>Notes <textarea name="notes" rows="2"></textarea></label>

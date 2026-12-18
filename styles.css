@@ -136,6 +136,12 @@ body:has(#view-timer.is-active) { max-width: 1040px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); border-left: 4px solid var(--task-color); background: var(--surface); cursor: pointer; font-size: 0.85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.is-active { background: var(--accent-soft); border-color: var(--accent); border-left-color: var(--task-color); font-weight: 600; }
+.service-fields { display: grid; gap: 8px; }
+.service-fields .hint { margin: 0; }
+.seg { display: flex; gap: 6px; }
+.seg label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--radius-small); cursor: pointer; color: var(--text); font-size: 0.9rem; }
+.seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg input { accent-color: var(--accent); }
 .pick-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
 
 /* To-do list */
