@@ -86,6 +86,7 @@
         <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">■</span> Stop &amp; save</button>
       </div>
       <button id="discardBtn" class="btn-link btn-link-muted" hidden>Discard this timer</button>
+      <button type="button" class="btn-link btn-link-muted" data-reset>Start fresh (clear timer &amp; tasks)</button>
       <p class="hint" id="timerHint" aria-live="polite"></p>
 
       <div class="card-bottom">
@@ -258,32 +259,16 @@
   </main>
 
   <!-- ================= DIALOGS ================= -->
-  <dialog id="clientDialog" aria-labelledby="clientDialogTitle">
-    <form method="dialog" id="clientForm">
-      <h3 id="clientDialogTitle">New client</h3>
-      <label>Client name <input type="text" name="name" required maxlength="80" placeholder="Northwind Co."></label>
-      <div class="form-grid">
-        <label>Contact person <input type="text" name="contactName" maxlength="80" placeholder="Sam Lee"></label>
-        <label>Email <input type="email" name="email" maxlength="120" placeholder="sam@northwind.co"></label>
-      </div>
-      <label>What are they asking for?
-        <textarea name="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
-      <fieldset>
-        <legend>Links &amp; files</legend>
-        <p class="hint">Brand guidelines, shared folders, mood boards. Paste a link to where the file lives (Google Drive, Dropbox, Figma…).</p>
-        <div id="clientLinks" class="links-editor"></div>
-        <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
-      </fieldset>
-      <label>Notes <textarea name="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
-      <div id="firstProjectWrap">
-        <label>First project (optional) <input type="text" name="firstProject" maxlength="80" placeholder="Brand refresh"></label>
-        <p class="hint">Billed by the hour at your default rate. You can change it later in Projects.</p>
-      </div>
+  <dialog id="resetDialog" aria-labelledby="resetTitle">
+    <form method="dialog" id="resetForm">
+      <h3 id="resetTitle">Start fresh?</h3>
+      <p>This clears the timer, your to-do list and the session, so you can begin again.</p>
+      <p class="hint">Time you already saved stays in your time log, unless you tick the box below.</p>
+      <label class="check"><input type="checkbox" name="alsoLog"> Also delete unbilled time from the time log</label>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-danger" id="archiveClientBtn">Archive</button>
         <span class="spacer"></span>
-        <button value="cancel" class="btn" formnovalidate>Cancel</button>
-        <button value="save" class="btn btn-primary">Save</button>
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="reset" class="btn btn-primary">Start fresh</button>
       </div>
     </form>
   </dialog>

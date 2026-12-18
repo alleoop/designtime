@@ -307,7 +307,7 @@ body:has(#view-clients.is-active) { max-width: 1040px; }
 .client-projects .dot { flex: none; }
 .links-editor { display: grid; gap: 8px; }
 .link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: 6px; align-items: end; }
-[data-client-task] select { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 8px; max-width: 40%; }
+#clientTaskForm select { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 8px; max-width: 40%; }
 .btn-primary-small { background: var(--accent); color: #fff; border-color: var(--accent); white-space: nowrap; }
 
 /* ---------- Floating mini timer (picture-in-picture window) ---------- */
@@ -354,3 +354,33 @@ body:has(#view-clients.is-active) { max-width: 1040px; }
   .inv-field { resize: none; }
   #view-settings { display: none !important; }
 }
+
+/* ---------- Client page: type right in ---------- */
+.client-title-input { font-size: 1.6rem; font-weight: 800; border: 1px solid transparent !important; background: transparent !important; padding: 4px 8px !important; margin-left: -8px; width: 100%; max-width: 640px; border-radius: 10px; }
+.client-title-input:hover { border-color: var(--line, #ddd) !important; }
+.client-title-input:focus { border-color: var(--accent) !important; background: var(--surface) !important; }
+.client-head { display: block; }
+.client-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; max-width: 640px; margin-top: 6px; }
+.client-contact label, .field-title { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.field-title { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; margin-top: 14px; }
+.field-title:first-child { margin-top: 0; }
+.field-title textarea { text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 1rem; color: var(--text, inherit); }
+.field-msg { color: var(--danger); font-size: 0.85rem; margin: 2px 0 0; min-height: 0; }
+.field-msg:empty { display: none; }
+.link-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto auto; }
+.link-open { text-decoration: none; color: var(--accent); align-self: end; padding: 6px 10px; }
+.client-timer { text-align: center; padding: 12px; border-radius: var(--radius); background: var(--accent-soft); }
+.client-timer.is-running { outline: 2px solid var(--live, #16a34a); }
+.ct-task { font-weight: 700; }
+.ct-task small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--muted); }
+.ct-time { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+.ct-controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.client-tasks { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.client-tasks li { display: flex; align-items: center; gap: 8px; }
+.client-tasks li.is-current .ct-row { outline: 2px solid var(--accent); }
+.ct-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border: 1px solid var(--line, #e5e5ea); border-left: 4px solid var(--task-color); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; }
+.ct-row-text { display: grid; min-width: 0; }
+.ct-row .todo-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-done { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+#clientTaskProject[hidden] { display: none; }
+.link-row label { min-width: 0; } .link-row input { width: 100%; min-width: 0; box-sizing: border-box; }
