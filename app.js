@@ -33,11 +33,9 @@ const LONG_SESSION_HOURS = 3; // ask "is this right?" when a single timer runs l
 */
 
 function defaultData() {
-  const p = { id: uid(), name: 'Example project', client: 'Example client', billing: 'hourly', rate: 50,
-    flatFee: 0, rounds: 2, archived: false, brief: '', links: [], notes: '' };
   return {
     version: 4,
-    projects: [p],
+    projects: [],
     tasks: [], // parts are optional
     entries: [],
     current: { taskId: null, startedAt: null },
@@ -46,7 +44,7 @@ function defaultData() {
       rateIn: { income: 45000, costs: 5000, weeks: 46, hoursPerWeek: 35, billablePct: 60 },
       rounding: 6, taxOn: false, taxNumber: '', taxLabel: 'HST', taxPct: 13, dueDays: 14, invoiceNotes: '',
       invoiceCounter: 1, invoiceDetail: 'summary' },
-    clients: [{ id: uid(), name: 'Example client', contactName: '', email: '', brief: '', links: [], notes: '', archived: false, createdAt: Date.now() }],
+    clients: [],
   };
 }
 
@@ -296,6 +294,7 @@ function logTime(t, ms, start = Date.now() - ms) {
 
 function play() {
   if (isRunning()) return pause();
+  if (!currentClient()) { newClient(); $('#timerHint').textContent = 'Timing started. Give your client a name above.'; }
   const t = ensureTask();
   data.current.taskId = t.id;
   data.current.startedAt = Date.now();
@@ -1440,6 +1439,15 @@ function download(name, text, type) {
   a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+$('#eraseBtn').addEventListener('click', () => {
+  if (!confirm('Erase all clients, projects, parts and logged time? Your name, rate and invoice settings stay. This can\'t be undone, so download a backup first if you might want it.')) return;
+  const settings = { ...data.settings, clientId: null, projectId: null };
+  data = { ...defaultData(), settings };
+  try { indexedDB.deleteDatabase(REF_DB); } catch { /* no pictures saved */ }
+  refDbPromise = null; refUrls.clear();
+  builtClientId = null; builtProjectId = null;
+  save(); showView('timer');
+});
 $('#exportBtn').addEventListener('click', () => download(`designtime-backup-${dateInputValue(Date.now())}.json`, JSON.stringify(data, null, 2), 'application/json'));
 $('#importInput').addEventListener('change', async (ev) => {
   const file = ev.target.files[0]; if (!file) return;
