@@ -23,31 +23,30 @@ const LONG_SESSION_HOURS = 3; // ask "is this right?" when a single timer runs l
 
 /*
   What's stored:
-  projects: { id, name, client, color, billing: 'hourly'|'retainer'|'flat',
-              retainerFee, retainerHours, flatFee, archived,
-              services: [{ id, name, type: 'hourly'|'flat', amount }] }
-  tasks:    the tabs at the top of the timer { id, name, projectId, serviceId, archived }
-  entries:  finished time { id, taskId, task, projectId, serviceId, start, durationMs, notes, billed }
-  tasks also hold draftMs: time on a to-do that isn't in the time log yet
-  current:  the active task { taskId, startedAt (null when paused) }
+  clients:  { id, name, contactName, email, archived }
+  projects: { id, name, client (name), billing: 'hourly'|'flat', rate (per hour), flatFee, rounds, flatBilled,
+              brief, links, notes, archived }
+  tasks:    the project's parts { id, name ('' = whole project), projectId, extra, done, archived, refs, links }
+  entries:  time in the log { id, taskId, task, projectId, extra, start, durationMs, notes, billed, refs, links }
+  current:  what's being timed { taskId, startedAt (null when paused) }
   invoice:  the invoice you're editing (see section 6)
 */
 
 function defaultData() {
-  const services = [{ id: uid(), name: 'Design', type: 'hourly', amount: 75 }];
-  const p = { id: uid(), name: 'Example project', client: 'Example client', color: '#7c3aed', billing: 'hourly',
-    retainerFee: 0, retainerHours: 0, flatFee: 0, archived: false, services };
+  const p = { id: uid(), name: 'Example project', client: 'Example client', billing: 'hourly', rate: 50,
+    flatFee: 0, rounds: 2, archived: false, brief: '', links: [], notes: '' };
   return {
-    version: 2,
+    version: 4,
     projects: [p],
-    tasks: [], // your to-do list starts empty
+    tasks: [], // parts are optional
     entries: [],
-    current: { taskId: null, startedAt: null, accumulatedMs: 0, firstStart: null },
+    current: { taskId: null, startedAt: null },
     invoice: null,
-    settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 75, taxLabel: 'Tax',
-      taxPct: 0, dueDays: 14, invoiceNotes: '', invoiceCounter: 1, autoStart: false, invoiceDetail: 'summary' },
+    settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 50, rateSet: false,
+      rateIn: { income: 45000, costs: 5000, weeks: 46, hoursPerWeek: 35, billablePct: 60 },
+      rounding: 6, taxOn: false, taxNumber: '', taxLabel: 'HST', taxPct: 13, dueDays: 14, invoiceNotes: '',
+      invoiceCounter: 1, invoiceDetail: 'summary' },
     clients: [{ id: uid(), name: 'Example client', contactName: '', email: '', brief: '', links: [], notes: '', archived: false, createdAt: Date.now() }],
-    session: { active: false, name: '', taskIds: [], startedAt: Date.now() },
   };
 }
 
@@ -65,7 +64,7 @@ function migrate(d) {
   const base = defaultData();
   d.settings = { ...base.settings, ...d.settings };
   for (const p of d.projects) {
-    if (!p.services) {
+    if (!p.services && !(d.version >= 4)) {
       // version 1 had one rate per project
       p.services = [{ id: uid(), name: 'Design', type: 'hourly', amount: +p.rate || d.settings.defaultRate || 0 }];
       p.billing = p.type === 'retainer' ? 'retainer' : 'hourly';
@@ -88,11 +87,7 @@ function migrate(d) {
     }
   }
   for (const e of d.entries) {
-    if (!e.serviceId) { const p = d.projects.find((x) => x.id === e.projectId); e.serviceId = p ? p.services[0].id : null; }
     if (!e.taskId) { const t = d.tasks.find((x) => x.name === e.task && x.projectId === e.projectId); e.taskId = t ? t.id : null; }
-  }
-  for (const t of d.tasks) {
-    if (!t.serviceId) { const p = d.projects.find((x) => x.id === t.projectId); t.serviceId = p ? p.services[0].id : null; }
   }
   d.current = { taskId: null, startedAt: null, accumulatedMs: 0, firstStart: null, ...d.current };
   if (!d.session || !Array.isArray(d.session.taskIds)) {
@@ -132,7 +127,29 @@ function migrate(d) {
     const p = d.projects.find((x) => x.client === c.name && !x.archived) || d.projects.find((x) => x.client === c.name);
     if (p && !p.brief && !(p.links || []).length) { p.brief = c.brief || ''; p.links = c.links || []; p.notes = p.notes || c.notes || ''; }
   }
-  d.version = 3;
+  // Version 4 (hourly-first): one rate per project, no retainers, no draft time, no Free flow mode
+  if (d.version < 4) {
+    for (const p of d.projects) {
+      const hourly = (p.services || []).find((x) => x.type === 'hourly');
+      if (p.rate === undefined || p.rate === null || typeof p.rate === 'string') p.rate = hourly ? +hourly.amount : +d.settings.defaultRate || 0;
+      if (p.billing !== 'flat') p.billing = 'hourly';
+      if (p.rounds === undefined) p.rounds = 2;
+    }
+    for (const t of d.tasks) {
+      if (t.draftMs > 0) {
+        d.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, start: t.firstStart || Date.now() - t.draftMs,
+          durationMs: t.draftMs, notes: '', billed: false, refs: [...(t.refs || [])], links: [...(t.links || [])] });
+      }
+      delete t.draftMs; delete t.firstStart; delete t.serviceId; delete t.rate;
+      if (t.name === 'Untitled task') t.name = '';
+    }
+    for (const e of d.entries) if (e.task === 'Untitled task') e.task = '';
+    d.settings.taxOn = +d.settings.taxPct > 0;
+    if (!d.settings.taxOn) { d.settings.taxLabel = 'HST'; d.settings.taxPct = 13; }
+    delete d.settings.mode; delete d.session;
+    d.current = { taskId: d.current.startedAt ? d.current.taskId : null, startedAt: d.current.startedAt ?? null };
+    d.version = 4;
+  }
   return d;
 }
 
@@ -196,11 +213,9 @@ function startOf(range) {
 }
 
 const project = (id) => data.projects.find((p) => p.id === id);
-const service = (p, id) => (p ? p.services.find((s) => s.id === id) || p.services[0] : null);
 const task = (id) => data.tasks.find((t) => t.id === id);
-/** The rate an entry is billed at: its own rate if someone changed it, otherwise its service's rate. */
-const rateOf = (x) => (x.rate !== null && x.rate !== undefined && x.rate !== '' ? +x.rate : service(project(x.projectId), x.serviceId)?.amount || 0);
-const unitOf = (x) => (service(project(x.projectId), x.serviceId)?.type === 'flat' ? '(flat price)' : '(per hour)');
+/** A project's hourly rate (also used for extra work on flat-fee projects). */
+const rateOf = (p) => +(p?.rate ?? data.settings.defaultRate) || 0;
 const activeProjects = () => data.projects.filter((p) => !p.archived);
 const openTasks = () => data.tasks.filter((t) => !t.archived && !t.done);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,105 +231,147 @@ function projectOptions(selectedId, includeArchived = false, compact = false) {
   return data.projects.filter((p) => includeArchived || !p.archived || p.id === selectedId)
     .map((p) => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}${compact ? '' : ' · ' + esc(p.client)}</option>`).join('');
 }
-function serviceOptions(projectId, selectedId, compact = false) {
-  const p = project(projectId);
-  if (!p) return '<option value="">No services</option>';
-  const price = (s) => compact ? `${moneyShort(s.amount)}${s.type === 'flat' ? ' flat' : '/h'}` : (s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h');
-  return p.services.map((s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.name)} · ${price(s)}</option>`).join('');
-}
-
-/* ---------- 3. ACTIVE TASK & TO-DO (drafts) ---------- */
+/* ---------- 3. NOW TIMING & PARTS ---------- */
 /*
-  How time works now:
-  - Each task on the to-do list is a draft. Its time adds up in task.draftMs and does NOT show in the time log.
-  - Ticking a task (or "Log all") moves its time into the time log as a finished entry.
+  How time works:
+  - One timer per project. You don't need to name anything: it times the "whole project".
+  - Parts (Sketches, Revisions, Calls & emails…) are optional. Each part is a task.
+  - Pausing, or switching to another part, saves the time straight into the time log.
+    Nothing to tick, nothing to "log". Fix anything afterwards with Edit or "I stepped away".
 */
 
 const isRunning = () => data.current.startedAt !== null;
 const currentTask = () => task(data.current.taskId);
-/** Time on a task so far (its saved draft time + the stretch running now). */
+const partName = (t) => (t && t.name) || 'Whole project';
+/** Unbilled time already in the time log for a part. */
+const loggedMs = (t) => data.entries.filter((e) => e.taskId === t.id && !e.billed).reduce((s, e) => s + e.durationMs, 0);
+/** Time on a part that isn't billed yet (logged + the stretch running now). */
 function taskMs(t) {
   if (!t) return 0;
-  return (t.draftMs || 0) + (t.id === data.current.taskId && isRunning() ? Date.now() - data.current.startedAt : 0);
+  return loggedMs(t) + (t.id === data.current.taskId && isRunning() ? Date.now() - data.current.startedAt : 0);
 }
 const elapsed = () => taskMs(currentTask());
 const hasTimer = () => elapsed() > 0;
 
-/** The drafts for the project on screen. */
-/** Free flow mode: just work, and pick a client and project for each task later. */
-const freeMode = () => data.settings.mode === 'free';
-const projectTasks = () => (freeMode() ? openTasks() : openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null)));
+/** The parts for the project on screen (the "whole project" timer isn't listed unless it has time). */
+const projectTasks = () => openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null));
+const listedParts = () => projectTasks().filter((t) => t.name || taskMs(t) > 0 || t.id === data.current.taskId && isRunning())
+  .sort((a, b) => !!a.name - !!b.name); // "Whole project" first, then parts in the order you added them
 const clientTasks = projectTasks; // the mini window shows the same list
 
-/** Adds a task to the to-do list (newest at the top). An empty name becomes "Untitled task". */
-function addTask(name, projectId, serviceId, rate = null) {
-  const p = project(projectId) || (freeMode() ? null : project(defaultProjectId()));
-  const t = { id: uid(), name: name || 'Untitled task', projectId: p?.id || null, serviceId: serviceId || p?.services[0]?.id || null,
-    rate, done: false, archived: false, draftMs: 0, createdAt: Date.now() };
-  data.tasks.unshift(t);
+/** Adds a part (newest at the bottom, in the order you work). An empty name = the whole project. */
+function addTask(name, projectId, extra = false) {
+  const p = project(projectId) || project(defaultProjectId());
+  const t = { id: uid(), name: name || '', projectId: p?.id || null, extra, done: false, archived: false, createdAt: Date.now() };
+  data.tasks.push(t);
   if (!isRunning()) data.current.taskId = t.id;
   return t;
 }
-function ensureTask() { return currentTask() || addTask($('#taskInput').value.trim()); }
+/** The "whole project" timer for the project on screen (made the first time you press Start). */
+function wholeTask() {
+  const pid = currentProject()?.id || defaultProjectId();
+  return projectTasks().find((t) => !t.name && t.projectId === pid) || addTask('', pid);
+}
+function ensureTask() {
+  const t = currentTask();
+  if (t && !t.done && !t.archived) return t;
+  const name = $('#taskInput').value.trim();
+  return name ? addTask(name) : wholeTask();
+}
+
+/** Puts time into the time log: added to today's row for the same part, or a new row. */
+function logTime(t, ms, start = Date.now() - ms) {
+  if (!t || ms < 1000) return;
+  const day = new Date(start); day.setHours(0, 0, 0, 0);
+  const e = data.entries.find((x) => x.taskId === t.id && !x.billed && new Date(x.start).setHours(0, 0, 0, 0) === day.getTime());
+  if (e) {
+    e.durationMs += ms;
+    e.refs = [...new Set([...(e.refs || []), ...(t.refs || [])])];
+    e.links = [...(t.links || [])];
+  } else {
+    data.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, extra: !!t.extra,
+      start, durationMs: ms, notes: '', billed: false, refs: [...(t.refs || [])], links: [...(t.links || [])] });
+  }
+}
 
 function play() {
   if (isRunning()) return pause();
   const t = ensureTask();
+  data.current.taskId = t.id;
   data.current.startedAt = Date.now();
-  if (!t.firstStart) t.firstStart = data.current.startedAt;
+  $('#awayMsg').textContent = '';
   save(); renderAll();
 }
 function pause() {
   if (!isRunning()) return;
-  const t = currentTask();
-  if (t) t.draftMs = (t.draftMs || 0) + Date.now() - data.current.startedAt;
+  logTime(currentTask(), Date.now() - data.current.startedAt, data.current.startedAt);
   data.current.startedAt = null;
   save(); renderAll();
 }
-/** Make a task the active one. Its time keeps adding up from where it was. */
+/** Switch parts in one go: the time so far is saved, and the new part starts if the timer was running. */
 function switchToTask(id, { start = false } = {}) {
-  if (id !== data.current.taskId && isRunning()) pause();
+  const wasRunning = isRunning();
+  if (id !== data.current.taskId && wasRunning) pause();
   data.current.taskId = id;
-  if (start && !isRunning()) play(); else { save(); renderAll(); }
+  if ((start || wasRunning) && !isRunning()) play(); else { save(); renderAll(); }
 }
-
-/** Moves a draft into the time log. */
-function logTask(id, { render = true } = {}) {
+/** Starts timing a part by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
+function timePart(name) {
+  const t = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
+  switchToTask(t.id, { start: true });
+}
+/** Tick = this part is finished. Its time is already in the time log. */
+function finishTask(id) {
   const t = task(id);
   if (!t) return;
-  if (t.id === data.current.taskId && isRunning()) {
-    t.draftMs = (t.draftMs || 0) + Date.now() - data.current.startedAt;
-    data.current.startedAt = null;
-  }
-  const ms = t.draftMs || 0;
-  if (ms > 0) {
-    data.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
-      start: t.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false, refs: [...(t.refs || [])], links: [...(t.links || [])] });
-  }
-  t.done = true; t.draftMs = 0; t.firstStart = null;
+  if (t.id === data.current.taskId && isRunning()) pause();
+  t.done = true;
   if (data.current.taskId === t.id) data.current.taskId = null;
-  if (render) { save(); renderAll(); }
-}
-function stop() { if (currentTask()) logTask(currentTask().id); }
-
-function logAll() {
-  const list = projectTasks().filter((t) => taskMs(t) > 0);
-  if (!list.length) return;
-  const total = list.reduce((s, t) => s + taskMs(t), 0);
-  if (!confirm(`Log ${list.length} task${list.length === 1 ? '' : 's'} (${short(total)}) to the time log?`)) return;
-  list.forEach((t) => logTask(t.id, { render: false }));
   save(); renderAll();
 }
 
-/* --- Active task box --- */
+/* "I stepped away": take minutes off the running stretch, or off the last time logged for this part. */
+function takeAway(mins) {
+  let left = Math.round(mins * 60000);
+  const t = currentTask();
+  if (!t || left <= 0) return 0;
+  if (isRunning()) {
+    const run = Date.now() - data.current.startedAt;
+    const cut = Math.min(run, left);
+    data.current.startedAt += cut; left -= cut;
+  }
+  const rows = data.entries.filter((e) => e.taskId === t.id && !e.billed).sort((a, b) => b.start - a.start);
+  for (const e of rows) {
+    if (left <= 0) break;
+    const cut = Math.min(e.durationMs, left);
+    e.durationMs -= cut; left -= cut;
+  }
+  data.entries = data.entries.filter((e) => e.durationMs > 0);
+  save(); renderAll();
+  return Math.round(mins * 60000) - left;
+}
+$('#awayBtn').addEventListener('click', () => {
+  const f = $('#awayForm');
+  f.hidden = !f.hidden;
+  $('#awayBtn').setAttribute('aria-expanded', !f.hidden);
+  if (!f.hidden) $('#awayMins').select();
+});
+$('#awayCancel').addEventListener('click', () => { $('#awayForm').hidden = true; $('#awayBtn').setAttribute('aria-expanded', 'false'); });
+$('#awayForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const name = partName(currentTask());
+  const took = takeAway(+$('#awayMins').value || 0);
+  $('#awayForm').hidden = true; $('#awayBtn').setAttribute('aria-expanded', 'false');
+  $('#awayMsg').textContent = took ? `Took ${short(took)} off ${name}.` : 'Nothing to take off yet.';
+});
+
+/* --- Now timing box --- */
 function renderTimer() {
   const ms = elapsed();
   $('#timeDisplay').textContent = clock(ms);
   const t = currentTask();
   if (t) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
-  const draftTotal = $('#draftTotal');
-  if (draftTotal) draftTotal.textContent = short(projectTasks().reduce((s, x) => s + taskMs(x), 0));
-  document.title = isRunning() ? `${clock(ms)} · ${t?.name || ''}` : 'Designtime';
+  document.title = isRunning() ? `${clock(ms)} · ${partName(t)}` : 'Designtime';
   renderMini();
 }
 function renderTimerControls() {
@@ -322,7 +379,6 @@ function renderTimerControls() {
   const running = isRunning();
   if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
-  $('#stopBtn').disabled = !t;
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
@@ -330,60 +386,59 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   const cp = currentProject();
-  $('#timerHint').textContent = !freeMode() && running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
+  $('#timerHint').textContent = running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).`
+    : running ? 'Taking a quick break? Leave it running and use "I stepped away" after.' : '';
+  $('#awayBtn').hidden = !t;
+  $('#rateNudge').hidden = !!data.settings.rateSet;
   renderRefs();
   renderTimer();
 }
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
   const t = currentTask();
-  if (t && name) t.name = name; else if (!t && name) addTask(name);
+  if (t) renameTask(t, name); else if (name) addTask(name);
   save(); renderAll();
 });
 $('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
-
-/* --- To-do list (drafts) --- */
-function assignHtml(t) {
-  const p = project(t.projectId);
-  const c = p ? clientByName(p.client) : null;
-  const clients = data.clients.filter((x) => !x.archived || x.id === c?.id).sort((a, b) => a.name.localeCompare(b.name));
-  const projects = c ? clientProjects(c).filter((x) => !x.archived || x.id === p?.id) : [];
-  return `<div class="todo-assign">
-    <label><span class="visually-hidden">Client for ${esc(t.name)}</span>
-      <select data-assign-client="${t.id}">
-        <option value="" ${c ? '' : 'selected'}>Pick a client</option>
-        ${clients.map((x) => `<option value="${x.id}" ${x.id === c?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
-      </select></label>
-    <label><span class="visually-hidden">Project for ${esc(t.name)}</span>
-      <select data-assign-project="${t.id}" ${c ? '' : 'disabled'}>
-        ${c ? projects.map((x) => `<option value="${x.id}" ${x.id === p?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') : '<option>Then a project</option>'}
-      </select></label>
-  </div>`;
+/** Renaming a part renames its unbilled time too, so the invoice matches. */
+function renameTask(t, name) {
+  t.name = name;
+  data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) e.task = name; });
 }
+
+/* --- Parts list --- */
+const SUGGESTED_PARTS = ['Sketches', 'First design', 'Revisions', 'Final files', 'Calls & emails'];
 function todoHtml(t) {
   const on = t.id === data.current.taskId;
   const live = on && isRunning();
-  return `<li class="todo ${on ? 'is-current' : ''}" style="--task-color:${esc(project(t.projectId)?.color || '#ccc')}">
-    <input type="checkbox" class="todo-check" data-log="${t.id}" aria-label="Log ${esc(t.name)} to the time log" title="Log it">
-    <button class="todo-main" data-select="${t.id}" aria-label="Make ${esc(t.name)} the active task">
-      <span class="todo-name">${esc(t.name)}</span>
+  const refs = (t.refs?.length || 0) + (t.links?.length || 0);
+  return `<li class="todo ${on ? 'is-current' : ''}">
+    ${t.name ? `<input type="checkbox" class="todo-check" data-log="${t.id}" aria-label="Mark ${esc(t.name)} as finished" title="Finished">` : '<span></span>'}
+    <button class="todo-main" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Time'} ${esc(partName(t))}">
+      <span class="todo-name">${esc(partName(t))}</span>
+      ${live ? '<span class="todo-live">Timing</span>' : ''}
+      ${t.extra ? '<span class="todo-extra">Extra</span>' : ''}
     </button>
-    ${(t.refs?.length || 0) + (t.links?.length || 0) ? `<span class="todo-refs">${(t.refs?.length || 0) + (t.links?.length || 0)} ref${(t.refs?.length || 0) + (t.links?.length || 0) === 1 ? '' : 's'}</span>` : ''}
+    ${refs ? `<span class="todo-refs">${refs} ref${refs === 1 ? '' : 's'}</span>` : ''}
     <span class="todo-time" data-todo-time="${t.id}">${short(taskMs(t))}</span>
-    <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(t.name)}">${live ? '❚❚' : '▶'}</button>
-    <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
-    <button class="todo-edit todo-remove" data-remove-task="${t.id}" aria-label="Remove ${esc(t.name)}">Remove</button>
-    ${freeMode() ? assignHtml(t) : ''}
+    <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
+    <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(partName(t))}">Edit</button>
   </li>`;
 }
 function renderTodos() {
-  const open = projectTasks();
+  const open = listedParts();
   $('#todoList').innerHTML = open.map(todoHtml).join('');
-  $('#todoEmpty').hidden = open.length > 0;
-  const withTime = open.filter((t) => taskMs(t) > 0).length;
-  $('#logAllBtn').hidden = !withTime;
-  $('#logAllBtn').innerHTML = `✓ Log all to time log (<span id="draftTotal">${short(open.reduce((s, x) => s + taskMs(x), 0))}</span>)`;
+  const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
+  const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));
+  $('#partSuggest').innerHTML = sugg.map((n) => `<button type="button" class="chip" data-suggest="${esc(n)}">+ ${esc(n)}</button>`).join('');
+  $('#partSuggest').hidden = !sugg.length;
 }
+$('#partSuggest').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-suggest]');
+  if (!b) return;
+  addTask(b.dataset.suggest);
+  save(); renderAll();
+});
 $('#newTaskForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const input = $('#newTaskInput');
@@ -399,112 +454,48 @@ $('#todoArea').addEventListener('click', (ev) => {
     else switchToTask(playBtn.dataset.play, { start: true });
     return;
   }
-  const sel = ev.target.closest('[data-select]');
-  if (sel) { switchToTask(sel.dataset.select); return; }
   const ed = ev.target.closest('[data-edit-task]');
-  if (ed) { openTaskDialog(ed.dataset.editTask); return; }
-  const rm = ev.target.closest('[data-remove-task]');
-  if (rm) removeTask(rm.dataset.removeTask);
+  if (ed) openTaskDialog(ed.dataset.editTask);
 });
-/** Remove a task from the list (asks first, like the Delete button in the Edit pop-up). */
-function removeTask(id) {
-  const t = task(id);
-  if (!t) return false;
-  const ms = taskMs(t);
-  if (!confirm(`Remove "${t.name}" from your list?${ms > 0 ? ` Its ${short(ms)} of untracked draft time will be lost.` : ''} Time already in the time log is kept.`)) return false;
-  if (t.id === data.current.taskId && isRunning()) pause();
-  t.archived = true;
-  if (data.current.taskId === t.id) data.current.taskId = projectTasks()[0]?.id || null;
-  save(); renderAll();
-  return true;
-}
 $('#todoArea').addEventListener('change', (ev) => {
   const box = ev.target.closest('[data-log]');
-  if (box && box.checked) logTask(box.dataset.log);
-  const ac = ev.target.closest('[data-assign-client]');
-  if (ac) {
-    const t = task(ac.dataset.assignClient);
-    const c = client(ac.value);
-    const p = c ? (clientProjects(c).find((x) => !x.archived) || newProjectFor(c)) : null;
-    t.projectId = p?.id || null; t.serviceId = p?.services[0]?.id || null; t.rate = null;
-    save(); renderAll();
-  }
-  const ap = ev.target.closest('[data-assign-project]');
-  if (ap) {
-    const t = task(ap.dataset.assignProject);
-    t.projectId = ap.value; t.serviceId = project(ap.value)?.services[0]?.id || null; t.rate = null;
-    save(); renderAll();
-  }
+  if (box && box.checked) finishTask(box.dataset.log);
 });
-$('#logAllBtn').addEventListener('click', logAll);
 
-/* --- Task dialog: rename, project, service, rate, delete --- */
+/* --- Part dialog: rename, move to another project, mark as extra work, remove --- */
 let editingTaskId = null;
+function toggleExtraField(f) {
+  $('.extra-field', f).hidden = project(f.projectId.value)?.billing !== 'flat';
+}
 function openTaskDialog(id) {
   const t = task(id);
   const f = $('#taskForm');
   editingTaskId = id || null;
-  $('#taskDialogTitle').textContent = t ? 'Edit task' : 'New task';
+  $('#taskDialogTitle').textContent = t ? 'Edit part' : 'New part';
   f.name.value = t ? t.name : '';
-  const pid = t ? t.projectId : (currentTask()?.projectId || activeProjects()[0]?.id);
-  f.projectId.innerHTML = projectOptions(pid);
-  fillServiceFields(f, t || { projectId: f.projectId.value, serviceId: null, rate: null });
+  f.projectId.innerHTML = projectOptions(t ? t.projectId : currentProject()?.id);
+  f.extra.checked = !!t?.extra;
+  toggleExtraField(f);
   $('#removeTaskBtn').hidden = !t;
   $('#taskDialog').showModal();
 }
-/* --- Service fields in the task and entry dialogs: type a service, choose per hour or flat fee, set the amount --- */
-function fillServiceFields(f, x) {
-  const p = project(f.projectId.value);
-  const s = p && x.projectId === p.id ? service(p, x.serviceId) : p?.services[0];
-  f.serviceName.value = s ? s.name : '';
-  f.serviceType.value = s ? s.type : 'hourly';
-  f.amount.value = s ? rateOf({ projectId: p.id, serviceId: s.id, rate: x.rate }) : (data.settings.defaultRate || '');
-  $('datalist', f).innerHTML = (p?.services || []).map((sv) => `<option value="${esc(sv.name)}">`).join('');
-  explainServiceType(f);
-}
-function explainServiceType(f) {
-  const flat = f.serviceType.value === 'flat';
-  $('[data-amount-label]', f).textContent = flat ? 'Price (one fixed amount)' : 'Rate per hour';
-  $('[data-type-help]', f).textContent = flat
-    ? 'Flat fee: the client pays one fixed price, however long it takes. Your time is still tracked so you can see if it was worth it.'
-    : 'Per hour: the invoice charges the time you track × this rate.';
-}
-/** Finds the service by name and type in the project, or adds it as a new service. Returns { serviceId, rate }. */
-function resolveService(f) {
-  const p = project(f.projectId.value);
-  if (!p) return { serviceId: null, rate: null };
-  const name = f.serviceName.value.trim() || (p.services[0]?.name ?? 'Service');
-  const type = f.serviceType.value;
-  const amount = f.amount.value === '' ? null : +f.amount.value;
-  let s = p.services.find((sv) => sv.name.toLowerCase() === name.toLowerCase() && sv.type === type);
-  if (!s) { s = { id: uid(), name, type, amount: amount ?? 0 }; p.services.push(s); }
-  // A different amount only for this task/entry is kept as its own rate; the service itself is left alone.
-  return { serviceId: s.id, rate: amount !== null && amount !== +s.amount ? amount : null };
-}
-for (const f of [$('#taskForm'), $('#entryForm')]) {
-  f.projectId.addEventListener('change', () => fillServiceFields(f, { projectId: f.projectId.value, serviceId: null, rate: null }));
-  f.serviceName.addEventListener('change', () => {
-    // picked an existing service? fill in how it's charged and its amount
-    const p = project(f.projectId.value);
-    const s = p?.services.find((sv) => sv.name.toLowerCase() === f.serviceName.value.trim().toLowerCase());
-    if (s) { f.serviceType.value = s.type; f.amount.value = s.amount; explainServiceType(f); }
-  });
-  $$('[name=serviceType]', f).forEach((radio) => radio.addEventListener('change', () => explainServiceType(f)));
-}
+for (const f of [$('#taskForm'), $('#entryForm')]) f.projectId.addEventListener('change', () => toggleExtraField(f));
 $('#taskForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
-  const svc = resolveService(f);
-  const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value, svc.serviceId);
-  Object.assign(t, { name: f.name.value.trim() || 'Untitled task', projectId: f.projectId.value, ...svc });
+  const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value);
+  renameTask(t, f.name.value.trim());
+  const extra = project(f.projectId.value)?.billing === 'flat' && f.extra.checked;
+  t.projectId = f.projectId.value; t.extra = extra;
+  data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) { e.projectId = t.projectId; e.extra = extra; } });
   save(); renderAll();
 });
 $('#removeTaskBtn').addEventListener('click', () => {
   const t = task(editingTaskId);
-  if (!t || !confirm(`Delete "${t.name}" from your list? Time already in the time log is kept.`)) return;
+  if (!t || !confirm(`Remove "${partName(t)}" from your parts? Its time stays in the time log.`)) return;
   if (t.id === data.current.taskId && isRunning()) pause();
   t.archived = true;
-  if (data.current.taskId === t.id) data.current.taskId = projectTasks()[0]?.id || null;
+  if (data.current.taskId === t.id) data.current.taskId = null;
   $('#taskDialog').close(); save(); renderAll();
 });
 $('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); renderAll(); openTaskDialog(t.id); });
@@ -652,30 +643,30 @@ $('#refRemoveBtn').addEventListener('click', () => {
   renderAll();
 });
 
-/* ---------- 4. TIME LOGGED (finished tasks, with billed switches) ---------- */
+/* ---------- 4. TIME LOGGED (with billed switches) ---------- */
 
 function renderEntries() {
   const cp = currentProject();
-  const list = data.entries.filter((e) => freeMode() || e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
+  const list = data.entries.filter((e) => e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
   const total = list.reduce((s, e) => s + e.durationMs, 0);
   const unbilled = list.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
-  $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not billed yet` : '';
+  $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not billed yet${unbilled && cp ? ' · ' + money(hours(unbilled) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}` : '';
   $('#entriesEmpty').hidden = list.length > 0;
   $('#invoiceCta').hidden = !unbilled;
   $('#entriesList').innerHTML = list.map((e) => {
-    const s = service(project(e.projectId), e.serviceId);
-    return `<li class="entry" data-id="${e.id}" style="--task-color:${esc(project(e.projectId)?.color || '#ccc')}">
-      <button class="entry-main" data-edit="${e.id}" aria-label="Edit ${esc(e.task)}, ${short(e.durationMs)}">
-        <span class="entry-task">${esc(e.task)}</span>
-        <span class="entry-meta">${freeMode() ? (project(e.projectId) ? esc(project(e.projectId).client) + ' · ' + esc(project(e.projectId).name) : 'No project yet: tap to pick one') + ' · ' : (s ? esc(s.name) + ' · ' : '')}${prettyDate(e.start)}</span>
+    const name = e.task || 'Whole project';
+    return `<li class="entry" data-id="${e.id}">
+      <button class="entry-main" data-edit="${e.id}" aria-label="Edit ${esc(name)}, ${short(e.durationMs)}">
+        <span class="entry-task">${esc(name)}${e.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
+        <span class="entry-meta">${prettyDate(e.start)}${e.notes ? ' · ' + esc(e.notes) : ''}</span>
       </button>
       <span class="entry-time">${short(e.durationMs)}</span>
       <button class="bill-toggle ${e.billed ? 'is-on' : ''}" role="switch" aria-checked="${e.billed}" data-bill="${e.id}"
-        aria-label="Billed: ${esc(e.task)}">
+        aria-label="Billed: ${esc(name)}">
         <span class="bill-track" aria-hidden="true"><span class="bill-knob"></span></span>
         <span class="bill-text" aria-hidden="true">${e.billed ? 'Billed' : 'Unbilled'}</span>
       </button>
-      ${e.refs?.length || e.links?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs || [], `entry:${e.id}`, e.task)}${refLinksHtml(e.links || [], false)}</div>` : ''}
+      ${e.refs?.length || e.links?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs || [], `entry:${e.id}`, name)}${refLinksHtml(e.links || [], false)}</div>` : ''}
     </li>`;
   }).join('');
   hydrateRefs($('#entriesList'));
@@ -685,7 +676,7 @@ $('#entriesList').addEventListener('click', (ev) => {
   const bill = ev.target.closest('[data-bill]');
   if (bill) {
     const e = data.entries.find((x) => x.id === bill.dataset.bill);
-    e.billed = !e.billed; save(); renderEntries(); renderProjects();
+    e.billed = !e.billed; save(); renderAll();
     $(`[data-bill="${e.id}"]`)?.focus();
     return;
   }
@@ -700,23 +691,28 @@ $('#invoiceCta').addEventListener('click', () => {
   buildInvoice(); renderInvoice();
 });
 
+/* Edit time, or "Add time" for work you forgot to time (a call, an email…) */
 let editingEntryId = null;
 function openEntryDialog(id, note) {
   const f = $('#entryForm');
   const e = id ? data.entries.find((x) => x.id === id) : null;
   const t = currentTask();
   editingEntryId = id || null;
-  $('#entryDialogTitle').textContent = e ? 'Edit entry' : 'Add time';
+  $('#entryDialogTitle').textContent = e ? 'Edit time' : 'Add time you forgot to track';
   $('#entryDialogNote').hidden = !note;
   $('#entryDialogNote').textContent = note || '';
   $('#deleteEntryBtn').hidden = !e;
-  f.task.value = e ? e.task : (t ? t.name : '');
-  f.projectId.innerHTML = projectOptions(e ? e.projectId : t?.projectId || activeProjects()[0]?.id, true);
-  fillServiceFields(f, e || { projectId: f.projectId.value, serviceId: t?.serviceId, rate: null });
+  const pid = e ? e.projectId : currentProject()?.id || activeProjects()[0]?.id;
+  f.projectId.innerHTML = projectOptions(pid, true);
+  f.task.value = e ? e.task : (t && t.projectId === pid ? t.name : '');
+  $('#entryPartList').innerHTML = data.tasks.filter((x) => x.projectId === pid && x.name && !x.archived)
+    .map((x) => `<option value="${esc(x.name)}">`).join('') + SUGGESTED_PARTS.map((n) => `<option value="${esc(n)}">`).join('');
   f.date.value = dateInputValue(e ? e.start : Date.now());
   f.duration.value = e ? short(e.durationMs) : '';
   f.notes.value = e ? e.notes || '' : '';
+  f.extra.checked = !!e?.extra;
   f.billed.checked = e ? e.billed : false;
+  toggleExtraField(f);
   $('#entryDialog').showModal();
 }
 
@@ -724,20 +720,24 @@ $('#entryForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
   const ms = parseDuration(f.duration.value);
-  if (ms === null) { ev.preventDefault(); f.duration.setCustomValidity('Try 1:30, 90m or 1.5h'); f.duration.reportValidity(); return; }
+  if (ms === null) { ev.preventDefault(); f.duration.setCustomValidity('Try 20m, 1:30 or 1.5h'); f.duration.reportValidity(); return; }
   let e = data.entries.find((x) => x.id === editingEntryId);
   if (!e) { e = { id: uid(), billed: false }; data.entries.unshift(e); }
   const day = fromDateInput(f.date.value);
   const keepTime = e.start ? new Date(e.start) : new Date(Date.now() - ms); // new entries count as "just finished"
   day.setHours(keepTime.getHours(), keepTime.getMinutes());
-  const t = data.tasks.find((x) => x.name === f.task.value.trim() && x.projectId === f.projectId.value);
-  Object.assign(e, { task: f.task.value.trim(), taskId: t ? t.id : null, projectId: f.projectId.value, ...resolveService(f),
+  const name = f.task.value.trim();
+  // Time for a part goes with that part (it's made if it's new), so it shows in the Parts list too.
+  let t = data.tasks.find((x) => x.name.toLowerCase() === name.toLowerCase() && x.projectId === f.projectId.value && !x.archived);
+  if (!t) { t = { id: uid(), name, projectId: f.projectId.value, extra: false, done: false, archived: false, createdAt: Date.now() }; data.tasks.push(t); }
+  const extra = project(f.projectId.value)?.billing === 'flat' && f.extra.checked;
+  Object.assign(e, { task: name, taskId: t.id, projectId: f.projectId.value, extra,
     start: day.getTime(), durationMs: ms, notes: f.notes.value.trim(), billed: f.billed.checked });
   save(); renderAll();
 });
 $('#entryForm').duration.addEventListener('input', (ev) => ev.target.setCustomValidity(''));
 $('#deleteEntryBtn').addEventListener('click', () => {
-  if (!confirm('Delete this entry?')) return;
+  if (!confirm('Delete this time?')) return;
   data.entries = data.entries.filter((x) => x.id !== editingEntryId);
   $('#entryDialog').close(); save(); renderAll();
 });
@@ -782,8 +782,8 @@ function currentProject() {
   return clientProjects(c).find((x) => !x.archived) || null;
 }
 function newProjectFor(c, name = 'Main project') {
-  const p = { id: uid(), name, client: c.name, color: '#7c3aed', billing: 'hourly', retainerFee: 0, retainerHours: 0, flatFee: 0,
-    archived: false, brief: '', links: [], notes: '', services: [{ id: uid(), name: 'Design', type: 'hourly', amount: data.settings.defaultRate || 0 }] };
+  const p = { id: uid(), name, client: c.name, billing: 'hourly', rate: +data.settings.defaultRate || 0, flatFee: 0, rounds: 2,
+    archived: false, brief: '', links: [], notes: '' };
   data.projects.push(p);
   return p;
 }
@@ -799,7 +799,7 @@ function defaultProjectId() {
 }
 
 function afterPick() {
-  if (!isRunning()) data.current.taskId = projectTasks()[0]?.id || null; // a running timer keeps running
+  if (!isRunning()) data.current.taskId = null; // a running timer keeps running
   if (data.invoice && !data.invoice.edited) data.invoice = null;
   save(); renderAll();
 }
@@ -852,10 +852,6 @@ function setArrow(btn, open, what) {
 
 let builtClientId = null, builtProjectId = null; // whose details are in the boxes (so typing is never interrupted)
 function renderBars() {
-  const free = freeMode();
-  $$('[data-mode]').forEach((b) => { const on = b.dataset.mode === (free ? 'free' : 'organized'); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
-  $('#modeHint').textContent = free ? 'Just start working. Pick a client and project for each task later.' : 'Pick a client and project first, then time your tasks.';
-  $('.pick-row').hidden = free;
   const c = currentClient();
   const p = currentProject();
   // client menu
@@ -890,8 +886,7 @@ function renderBars() {
   $('#projectSummary').textContent = !p || projectOpen ? '' : [first.length > 60 ? first.slice(0, 60) + '…' : first,
     links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'No brief yet';
   if (p) {
-    const s = p.services[0];
-    $('#projectBilling').textContent = `${BILLING_LABEL[p.billing]}${s ? ` · ${s.name} ${s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h'}` : ''}${p.services.length > 1 ? ` + ${p.services.length - 1} more` : ''}`;
+    $('#projectBilling').textContent = billingText(p);
   }
   if (p && (builtProjectId !== p.id)) {
     builtProjectId = p.id;
@@ -905,11 +900,6 @@ $('#projectSelect').addEventListener('change', (ev) => {
   if (ev.target.value === '__new') return void newProject();
   if (ev.target.value) pickProject(ev.target.value);
 });
-$$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-  data.settings.mode = b.dataset.mode;
-  if (!isRunning() && !freeMode()) data.current.taskId = projectTasks()[0]?.id || null;
-  save(); renderAll();
-}));
 $('#clientToggle').addEventListener('click', () => { clientOpen = !clientOpen; renderBars(); });
 $('#projectToggle').addEventListener('click', () => { projectOpen = !projectOpen; renderBars(); });
 $('#editRatesBtn').addEventListener('click', () => { const p = currentProject(); if (p) openProjectDialog(p.id); });
@@ -981,12 +971,13 @@ function clientProjectsHtml(x) {
     const ms = es.reduce((s, e) => s + e.durationMs, 0);
     const unbilled = es.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
     const links = (p.links || []).filter((l) => safeUrl(l.url));
-    return `<li class="card-project" style="--task-color:${esc(p.color)}">
+    return `<li class="card-project">
       <div class="card-project-head">
         <span class="entry-task">${esc(p.name)}${p.archived ? ' <span class="entry-meta">· finished</span>' : ''}</span>
+        <button class="btn-link" data-edit-project="${p.id}">Edit rate</button>
         ${!x.archived && !p.archived ? `<button class="btn-small" data-work-project="${p.id}">Start working</button>` : ''}
       </div>
-      <span class="entry-meta">${BILLING_LABEL[p.billing]} · ${short(ms)} tracked${unbilled ? ` · ${short(unbilled)} not billed yet` : ''}</span>
+      <span class="entry-meta">${esc(billingText(p))} · ${short(ms)} tracked${unbilled ? ` · ${short(unbilled)} not billed yet` : ''}</span>
       ${p.brief ? `<p class="brief">${esc(p.brief)}</p>` : ''}
       ${links.length ? `<ul class="link-list">${links.map((l) => `<li><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a></li>`).join('')}</ul>` : ''}
       ${p.notes ? `<p class="entry-meta">${esc(p.notes)}</p>` : ''}
@@ -1055,58 +1046,17 @@ $('#view-clients').addEventListener('click', (ev) => {
 });
 $('#newClientBtn').addEventListener('click', newClient);
 
-/* ---------- 5. PROJECTS & SERVICES ---------- */
+/* ---------- 5. PROJECTS: hourly rate, or one agreed price ---------- */
 
-function monthMs(projectId) {
-  const from = startOf('month');
-  return data.entries.filter((e) => e.projectId === projectId && e.start >= from).reduce((s, e) => s + e.durationMs, 0);
-}
-
-const BILLING_LABEL = { hourly: 'Hourly', retainer: 'Monthly retainer', flat: 'Flat fee' };
-
-function renderProjects() {
-  const list = [...data.projects].sort((a, b) => a.archived - b.archived || a.client.localeCompare(b.client));
-  const rowHtml = (p) => {
-    const used = hours(monthMs(p.id));
-    let detail, meter = '';
-    if (p.billing === 'retainer') {
-      const pct = p.retainerHours ? Math.min(100, (used / p.retainerHours) * 100) : 0;
-      detail = `${money(p.retainerFee)}/month · ${used.toFixed(1)} of ${p.retainerHours || 0}h used this month`;
-      meter = `<span class="meter ${used > p.retainerHours ? 'over' : ''}" role="img" aria-label="${Math.round(pct)}% of retainer hours used"><span style="width:${pct}%"></span></span>`;
-    } else if (p.billing === 'flat') {
-      detail = `${money(p.flatFee)} project price · ${used.toFixed(1)}h this month`;
-    } else {
-      detail = `${used.toFixed(1)}h this month`;
-    }
-    const services = p.services.map((s) => `${esc(s.name)} ${s.type === 'flat' ? money(s.amount) + ' flat' : money(s.amount) + '/h'}`).join(' · ');
-    return `<li><button class="project-row" data-id="${p.id}" ${p.archived ? 'style="opacity:.5"' : ''}>
-      <span class="dot" style="background:${esc(p.color)}" aria-hidden="true"></span>
-      <span class="project-text">
-        <span class="entry-task">${esc(p.name)} <span class="entry-meta">· ${esc(p.client)}</span></span>
-        <span class="entry-meta"><strong>${BILLING_LABEL[p.billing]}</strong> · ${detail}${p.archived ? ' · finished' : ''}</span>
-        <span class="entry-meta">Services: ${services}</span>${meter}
-      </span>
-    </button></li>`;
-  };
-  $('#projectsList').innerHTML = list.filter((p) => !p.archived).map(rowHtml).join('') || '<li class="hint">No active projects.</li>';
-  const fin = list.filter((p) => p.archived);
-  $('#finishedWrap').hidden = !fin.length;
-  $('#finishedCount').textContent = fin.length;
-  $('#finishedProjectsList').innerHTML = fin.map(rowHtml).join('');
-  $('#clientSuggestions').innerHTML = clients().map((c) => `<option value="${esc(c)}">`).join('');
+/** "Hourly · $52/h" or "Flat fee $1,500 · 2 rounds · extra work $52/h" */
+function billingText(p) {
+  if (p.billing === 'flat') return `Flat fee ${money(p.flatFee)} · ${p.rounds ?? 2} revision round${p.rounds === 1 ? '' : 's'} included · extra work ${moneyShort(rateOf(p))}/h`;
+  return `Hourly · ${moneyShort(rateOf(p))}/h`;
 }
 
 function clients() { return [...new Set([...data.clients.filter((c) => !c.archived).map((c) => c.name), ...data.projects.filter((p) => !p.archived).map((p) => p.client)])].sort(); }
-
-function serviceRowHtml(s) {
-  return `<div class="service-row" data-service="${s.id}">
-    <label>Service name <input type="text" data-field="name" value="${esc(s.name)}" maxlength="60" placeholder="Logo design"></label>
-    <label>Charged <select data-field="type">
-      <option value="hourly" ${s.type === 'hourly' ? 'selected' : ''}>per hour</option>
-      <option value="flat" ${s.type === 'flat' ? 'selected' : ''}>flat price</option></select></label>
-    <label>Amount <input type="number" data-field="amount" min="0" step="0.01" value="${s.amount ?? ''}"></label>
-    <button type="button" class="icon-btn small" data-remove-service aria-label="Remove service ${esc(s.name)}">✕</button>
-  </div>`;
+function renderProjects() {
+  $('#clientSuggestions').innerHTML = clients().map((c) => `<option value="${esc(c)}">`).join('');
 }
 
 let editingProjectId = null;
@@ -1114,16 +1064,13 @@ function openProjectDialog(id) {
   const p = project(id);
   const f = $('#projectForm');
   editingProjectId = id || null;
-  $('#projectDialogTitle').textContent = p ? 'Edit project' : 'New project';
+  $('#projectDialogTitle').textContent = p ? 'Project and rate' : 'New project';
   f.name.value = p ? p.name : '';
-  f.client.value = p ? p.client : '';
-  f.color.value = p ? p.color : '#7c3aed';
+  f.client.value = p ? p.client : (currentClient()?.name || '');
   f.billing.value = p ? p.billing : 'hourly';
-  f.retainerFee.value = p ? p.retainerFee || '' : '';
-  f.retainerHours.value = p ? p.retainerHours || '' : '';
+  f.rate.value = p ? rateOf(p) : (data.settings.defaultRate || '');
   f.flatFee.value = p ? p.flatFee || '' : '';
-  const services = p ? p.services : [{ id: uid(), name: 'Design', type: 'hourly', amount: data.settings.defaultRate || 0 }];
-  $('#servicesEditor').innerHTML = services.map(serviceRowHtml).join('');
+  f.rounds.value = p ? p.rounds ?? 2 : 2;
   $('#archiveProjectBtn').hidden = !p;
   $('#archiveProjectBtn').textContent = p && p.archived ? 'Move back to active' : 'Mark as finished';
   toggleBillingFields();
@@ -1131,41 +1078,23 @@ function openProjectDialog(id) {
 }
 function toggleBillingFields() {
   const f = $('#projectForm');
-  f.classList.toggle('is-retainer', f.billing.value === 'retainer');
-  f.classList.toggle('is-flat', f.billing.value === 'flat');
+  const flat = f.billing.value === 'flat';
+  f.classList.toggle('is-flat', flat);
+  $('[data-rate-label]', f).textContent = flat ? 'Hourly rate for extra work' : 'Hourly rate';
 }
-$$('#projectForm [name=billing]').forEach((r) => r.addEventListener('change', toggleBillingFields));
-$('#addServiceBtn').addEventListener('click', () => {
-  $('#servicesEditor').insertAdjacentHTML('beforeend', serviceRowHtml({ id: uid(), name: '', type: 'hourly', amount: data.settings.defaultRate || '' }));
-  $('#servicesEditor .service-row:last-child input').focus();
-});
-$('#servicesEditor').addEventListener('click', (ev) => {
-  const rm = ev.target.closest('[data-remove-service]');
-  if (!rm) return;
-  if ($$('#servicesEditor .service-row').length === 1) { alert('A project needs at least one service.'); return; }
-  rm.closest('.service-row').remove();
-});
+for (const r of $$('#projectForm [name=billing]')) r.addEventListener('change', toggleBillingFields);
 
 $('#projectForm').addEventListener('submit', (ev) => {
   builtProjectId = null; // refresh the project box with what was saved
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
   let p = project(editingProjectId);
-  if (!p) { p = { id: uid(), archived: false }; data.projects.push(p); }
-  const services = $$('#servicesEditor .service-row').map((row) => ({
-    id: row.dataset.service,
-    name: $('[data-field=name]', row).value.trim() || 'Service',
-    type: $('[data-field=type]', row).value,
-    amount: +$('[data-field=amount]', row).value || 0,
-  }));
+  if (!p) { p = { id: uid(), archived: false, brief: '', links: [], notes: '' }; data.projects.push(p); }
   Object.assign(p, {
-    name: f.name.value.trim(), client: (ensureClient(f.client.value) || { name: f.client.value.trim() }).name, color: f.color.value, billing: f.billing.value,
-    retainerFee: +f.retainerFee.value || 0, retainerHours: +f.retainerHours.value || 0, flatFee: +f.flatFee.value || 0, services,
+    name: f.name.value.trim(), client: (ensureClient(f.client.value) || { name: f.client.value.trim() }).name,
+    billing: f.billing.value, rate: +f.rate.value || 0, flatFee: +f.flatFee.value || 0, rounds: f.rounds.value === '' ? 2 : +f.rounds.value,
   });
-  // Tasks/entries pointing at a removed service fall back to the first one.
-  for (const x of [...data.tasks, ...data.entries]) {
-    if (x.projectId === p.id && !services.some((s) => s.id === x.serviceId)) x.serviceId = services[0].id;
-  }
+  if (p.billing !== 'flat') data.entries.forEach((e) => { if (e.projectId === p.id) e.extra = false; });
   save(); renderAll();
 });
 
@@ -1174,18 +1103,18 @@ $('#archiveProjectBtn').addEventListener('click', () => {
   if (p) { p.archived = !p.archived; save(); renderAll(); }
   $('#projectDialog').close();
 });
-$('#addProjectBtn').addEventListener('click', () => { openProjectDialog(null); $('#projectForm').client.value = currentClient()?.name || ''; });
-$('#projectsList').addEventListener('click', (ev) => {
-  const row = ev.target.closest('.project-row');
-  if (row) openProjectDialog(row.dataset.id);
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-edit-project]');
+  if (b) openProjectDialog(b.dataset.editProject);
 });
 
 /* ---------- 6. INVOICE ---------- */
 /*
-  The invoice is built from tracked time, then kept as a draft you can edit freely:
-  data.invoice = { client, number, date, due, from, billTo, notes, taxLabel, taxPct, entryIds, edited,
+  The invoice is built from unbilled time, then kept as a draft you can edit freely:
+  data.invoice = { client, number, date, due, from, billTo, notes, taxOn, taxLabel, taxPct, entryIds, flatIds, edited,
                    lines: [{ id, kind: 'item'|'detail', desc, qty, unit, rate }] }
-  "detail" lines are the grey breakdown rows (no price), e.g. tasks covered by a retainer.
+  "detail" lines are grey notes with no price (what a flat fee covered, a link to the work).
+  A line with unit "discount" takes its amount off the total.
 */
 
 function invoiceEntries() {
@@ -1194,96 +1123,101 @@ function invoiceEntries() {
   const to = $('#invTo').value ? fromDateInput($('#invTo').value).setHours(23, 59, 59, 999) : Infinity;
   return data.entries.filter((e) => {
     const p = project(e.projectId);
-    return p && p.client === client && e.start >= from && e.start <= to && (e.billed ? $('#invIncBilled').checked : $('#invIncUnbilled').checked);
+    return p && p.client === client && e.start >= from && e.start <= to && !e.billed;
   });
 }
 
 function line(kind, desc, qty, unit, rate) { return { id: uid(), kind, desc, qty: round2(qty), unit, rate: round2(rate) }; }
-const groupHours = (g) => [...g.tasks.values()].reduce((a, b) => a + hours(b), 0);
+/** Hours for the invoice, rounded to the step in Settings (nearest, never less than one step). */
+function billHours(ms) {
+  const step = +data.settings.rounding || 0;
+  if (!step) return round2(hours(ms));
+  const mins = ms / 60000;
+  return round2((Math.max(1, Math.round(mins / step)) * step) / 60);
+}
+const lineAmount = (l) => (l.unit === 'discount' ? -Math.abs((+l.qty || 0) * (+l.rate || 0)) : (+l.qty || 0) * (+l.rate || 0));
 
-/** Turns tracked time into invoice lines, based on how each project and service is billed. */
-function buildLines(entries, itemised = data.settings.invoiceDetail === 'itemised') {
+/** Turns unbilled time into invoice lines. Simple = one line per part. Detailed = every session with its date and note. */
+function buildLines(entries, detailed = data.settings.invoiceDetail === 'itemised') {
   const lines = [];
+  const flatIds = [];
   const byProject = new Map();
   for (const e of entries) {
     if (!byProject.has(e.projectId)) byProject.set(e.projectId, []);
     byProject.get(e.projectId).push(e);
   }
+  // Flat-fee projects not billed yet get their price even with no time logged in these dates
+  for (const p of data.projects) {
+    if (p.billing === 'flat' && !p.flatBilled && !p.archived && p.client === $('#invClient').value && !byProject.has(p.id)) byProject.set(p.id, []);
+  }
   for (const [pid, list] of byProject) {
     const p = project(pid);
-    // group by service, then by task name
-    const bySvc = new Map();
-    for (const e of list) {
-      const s = service(p, e.serviceId);
-      if (!bySvc.has(s.id)) bySvc.set(s.id, { s, tasks: new Map(), rates: new Map() });
-      const g = bySvc.get(s.id);
-      const key = e.task + '\u0000' + rateOf(e); // same task at two different rates = two lines
-      g.tasks.set(key, (g.tasks.get(key) || 0) + e.durationMs);
-      g.rates.set(key, rateOf(e));
+    const rate = rateOf(p);
+    const flat = p.billing === 'flat';
+    const hourly = flat ? list.filter((e) => e.extra) : list;
+    const covered = flat ? list.filter((e) => !e.extra) : [];
+    const label = (name) => (name ? `${p.name}: ${name}` : `${p.name}: Design work`);
+    if (flat && !p.flatBilled) {
+      lines.push(line('item', `${p.name}: agreed price (includes ${p.rounds ?? 2} revision round${p.rounds === 1 ? '' : 's'})`, 1, 'project', p.flatFee));
+      flatIds.push(p.id);
     }
-    const groups = [...bySvc.values()];
-    const flatSvcs = groups.filter((g) => g.s.type === 'flat');
-    const hourlySvcs = groups.filter((g) => g.s.type === 'hourly');
-    const name = (key) => key.split('\u0000')[0];
-    const details = (g) => [...g.tasks].map(([k, ms]) => line('detail', name(k), hours(ms), 'hrs', 0));
-
-    if (p.billing === 'hourly') {
-      for (const g of hourlySvcs) {
-        if (itemised) {
-          for (const [k, ms] of g.tasks) lines.push(line('item', `${p.name}: ${g.s.name} (${name(k)})`, hours(ms), 'hrs', g.rates.get(k)));
-        } else {
-          // simple: one line per project + service (+ rate, if some tasks had their own rate)
-          const byRate = new Map();
-          for (const [k, ms] of g.tasks) byRate.set(g.rates.get(k), (byRate.get(g.rates.get(k)) || 0) + ms);
-          for (const [rate, ms] of byRate) lines.push(line('item', `${p.name}: ${g.s.name}`, hours(ms), 'hrs', rate));
-        }
+    if (flat && covered.length) {
+      const byPart = new Map();
+      for (const e of [...covered].sort((x, y) => x.start - y.start)) byPart.set(e.task || 'Design work', (byPart.get(e.task || 'Design work') || 0) + e.durationMs);
+      for (const [name, ms] of byPart) lines.push(line('detail', `${name} (included in the agreed price)`, billHours(ms), 'hrs', 0));
+    }
+    if (detailed) {
+      for (const e of [...hourly].sort((a, b) => a.start - b.start)) {
+        lines.push(line('item', `${prettyDate(e.start)} · ${label(e.task)}${e.extra ? ' (extra work)' : ''}${e.notes ? ': ' + e.notes : ''}`, billHours(e.durationMs), 'hrs', rate));
+        for (const l of e.links || []) { const href = safeUrl(l.url); if (href) lines.push(line('detail', `See the work: ${href}`, 0, '', 0)); }
       }
     } else {
-      const totalH = hourlySvcs.reduce((s, g) => s + groupHours(g), 0);
-      if (p.billing === 'retainer') {
-        lines.push(line('item', `${p.name}: monthly retainer (${p.retainerHours}h included, ${round2(totalH)}h used)`, 1, 'month', p.retainerFee));
-      } else {
-        lines.push(line('item', `${p.name}: project fee`, 1, 'project', p.flatFee));
+      const byPart = new Map();
+      for (const e of [...hourly].sort((x, y) => x.start - y.start)) {
+        const k = (e.task || '') + (e.extra ? ' (extra work)' : '');
+        byPart.set(k, (byPart.get(k) || 0) + e.durationMs);
       }
-      if (itemised) for (const g of hourlySvcs) lines.push(...details(g));
-      if (p.billing === 'retainer' && totalH > p.retainerHours) {
-        // extra hours are charged at the rate of the most-used hourly service
-        const main = [...hourlySvcs].sort((a, b) => groupHours(b) - groupHours(a))[0];
-        lines.push(line('item', `${p.name}: hours over retainer`, totalH - p.retainerHours, 'hrs', main.s.amount));
-      }
-    }
-    for (const g of flatSvcs) {
-      lines.push(line('item', `${p.name}: ${g.s.name}`, 1, 'item', Math.max(...g.rates.values())));
-      if (itemised) lines.push(...details(g));
+      for (const [name, ms] of byPart) lines.push(line('item', label(name), billHours(ms), 'hrs', rate));
     }
   }
-  return lines;
+  return { lines, flatIds };
+}
+
+function dueWords(inv) {
+  if (!inv.due) return '';
+  const d = fromDateInput(inv.due);
+  const days = Math.round((d - fromDateInput(inv.date || dateInputValue(Date.now()))) / 86400000);
+  return `Please pay by ${d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}${days > 0 ? ` (${days} days)` : ''}.`;
 }
 
 function buildInvoice() {
   const s = data.settings;
   const entries = invoiceEntries();
   const due = new Date(); due.setDate(due.getDate() + (+s.dueDays || 0));
+  const { lines, flatIds } = buildLines(entries);
+  const c = clientByName($('#invClient').value);
   data.invoice = {
     client: $('#invClient').value,
     number: `INV-${String(s.invoiceCounter).padStart(4, '0')}`,
     date: dateInputValue(Date.now()),
     due: dateInputValue(due),
-    from: [s.bizName, s.bizEmail, s.bizContact].filter(Boolean).join('\n'),
-    billTo: $('#invClient').value,
-    lines: buildLines(entries),
+    from: [s.bizName, s.bizEmail, s.bizContact, s.taxOn && s.taxNumber ? `GST/HST no. ${s.taxNumber}` : ''].filter(Boolean).join('\n'),
+    billTo: [$('#invClient').value, c?.contactName, c?.email].filter(Boolean).join('\n'),
+    lines,
     notes: s.invoiceNotes,
-    taxLabel: s.taxLabel || 'Tax',
-    taxPct: +s.taxPct || 0,
+    taxOn: !!s.taxOn,
+    taxLabel: s.taxLabel || 'HST',
+    taxPct: s.taxOn ? +s.taxPct || 0 : 0,
     entryIds: entries.map((e) => e.id),
+    flatIds,
     edited: false,
   };
   save();
 }
 
 function invoiceTotals(inv) {
-  const subtotal = inv.lines.filter((l) => l.kind === 'item').reduce((s, l) => s + (+l.qty || 0) * (+l.rate || 0), 0);
-  const tax = subtotal * ((+inv.taxPct || 0) / 100);
+  const subtotal = inv.lines.filter((l) => l.kind === 'item').reduce((s, l) => s + lineAmount(l), 0);
+  const tax = inv.taxOn ? subtotal * ((+inv.taxPct || 0) / 100) : 0;
   return { subtotal, tax, total: subtotal + tax };
 }
 
@@ -1293,15 +1227,15 @@ function renderInvoice() {
   const keep = data.invoice?.client || currentClient()?.name || sel.value;
   sel.innerHTML = clients().map((c) => `<option>${esc(c)}</option>`).join('');
   if (keep && clients().includes(keep)) sel.value = keep;
-  if (!clients().length) { $('#invoiceSheet').innerHTML = '<p class="empty">Add a project with a client first (Projects tab).</p>'; return; }
-  if (!data.invoice || (!data.invoice.edited && data.invoice.client !== sel.value)) buildInvoice();
+  if (!clients().length) { $('#invoiceSheet').innerHTML = '<p class="empty">Add a client first (Clients tab).</p>'; return; }
+  if (!data.invoice || (!data.invoice.edited && !data.invoice.sent)) buildInvoice(); // follows your latest time until you edit it
   const inv = data.invoice;
   const t = invoiceTotals(inv);
   const rows = inv.lines.map((l, i) => l.kind === 'detail' ? `
       <tr class="inv-sub" data-line="${l.id}">
         <td><input class="inv-field" data-k="desc" value="${esc(l.desc)}" aria-label="Breakdown line ${i + 1} description"></td>
-        <td class="num"><input class="inv-field num" data-k="qty" type="number" step="0.01" value="${l.qty}" aria-label="Breakdown line ${i + 1} hours"></td>
-        <td class="num">${esc(l.unit)}</td><td></td><td></td>
+        <td class="num">${l.qty ? `<input class="inv-field num" data-k="qty" type="number" step="0.01" value="${l.qty}" aria-label="Breakdown line ${i + 1} hours">` : ''}</td>
+        <td class="num">${l.qty ? esc(l.unit) : ''}</td><td></td><td></td>
         <td class="no-print"><button class="icon-btn small" data-del-line aria-label="Remove breakdown line ${i + 1}">✕</button></td>
       </tr>` : `
       <tr data-line="${l.id}">
@@ -1309,7 +1243,7 @@ function renderInvoice() {
         <td class="num"><input class="inv-field num" data-k="qty" type="number" step="0.01" value="${l.qty}" aria-label="Line ${i + 1} quantity"></td>
         <td class="num"><input class="inv-field unit" data-k="unit" value="${esc(l.unit)}" aria-label="Line ${i + 1} unit"></td>
         <td class="num"><input class="inv-field num" data-k="rate" type="number" step="0.01" value="${l.rate}" aria-label="Line ${i + 1} rate"></td>
-        <td class="num" data-amount>${money((+l.qty || 0) * (+l.rate || 0))}</td>
+        <td class="num" data-amount>${money(lineAmount(l))}</td>
         <td class="no-print"><button class="icon-btn small" data-del-line aria-label="Remove line ${i + 1}">✕</button></td>
       </tr>`).join('');
 
@@ -1321,6 +1255,7 @@ function renderInvoice() {
           <label>Number <input class="inv-field" data-inv="number" value="${esc(inv.number)}"></label>
           <label>Date <input class="inv-field" type="date" data-inv="date" value="${esc(inv.date)}"></label>
           <label>Due <input class="inv-field" type="date" data-inv="due" value="${esc(inv.due)}"></label>
+          <p class="inv-due-words" data-due-words>${esc(dueWords(inv))}</p>
         </div>
       </div>
       <label class="inv-from">From <textarea class="inv-field" data-inv="from" rows="3" placeholder="Your name (set it once in Settings)">${esc(inv.from)}</textarea></label>
@@ -1332,13 +1267,14 @@ function renderInvoice() {
     </table>
     <div class="panel-actions no-print">
       <button class="btn-small" data-add-line="item">+ Line with a price</button>
-      <button class="btn-small" data-add-line="detail">+ Breakdown note</button>
+      <button class="btn-small" data-add-line="detail">+ Note (no price)</button>
+      <button class="btn-small" data-add-line="discount">+ Discount</button>
     </div>
     <table class="inv-table inv-totals">
       <tr><td>Subtotal</td><td class="num" data-total="subtotal">${money(t.subtotal)}</td></tr>
-      <tr><td><input class="inv-field tax-label" data-inv="taxLabel" value="${esc(inv.taxLabel)}" aria-label="Tax name">
+      ${inv.taxOn ? `<tr><td><input class="inv-field tax-label" data-inv="taxLabel" value="${esc(inv.taxLabel)}" aria-label="Tax name">
         <input class="inv-field num tax-pct" data-inv="taxPct" type="number" step="0.01" min="0" value="${inv.taxPct}" aria-label="Tax percent">%</td>
-        <td class="num" data-total="tax">${money(t.tax)}</td></tr>
+        <td class="num" data-total="tax">${money(t.tax)}</td></tr>` : '<tr class="no-print"><td colspan="2" class="hint">No sales tax: you don\'t need to charge GST/HST until you earn over $30,000. Turn it on in Settings once you register.</td></tr>'}
       <tr class="grand"><td>Total</td><td class="num" data-total="total">${money(t.total)}</td></tr>
     </table>
     <label class="inv-notes">Notes <textarea class="inv-field" data-inv="notes" rows="3" placeholder="Payment instructions, thank-you note...">${esc(inv.notes)}</textarea></label>`;
@@ -1349,7 +1285,7 @@ function renderInvoice() {
 function refreshInvoiceTotals() {
   const t = invoiceTotals(data.invoice);
   $('[data-total=subtotal]').textContent = money(t.subtotal);
-  $('[data-total=tax]').textContent = money(t.tax);
+  if ($('[data-total=tax]')) $('[data-total=tax]').textContent = money(t.tax);
   $('[data-total=total]').textContent = money(t.total);
 }
 
@@ -1363,8 +1299,9 @@ $('#invoiceSheet').addEventListener('input', (ev) => {
     const l = inv.lines.find((x) => x.id === row.dataset.line);
     l[el.dataset.k] = el.type === 'number' ? +el.value : el.value;
     const amt = $('[data-amount]', row);
-    if (amt) amt.textContent = money((+l.qty || 0) * (+l.rate || 0));
+    if (amt) amt.textContent = money(lineAmount(l));
   }
+  if (el.dataset.inv === 'due' || el.dataset.inv === 'date') $('[data-due-words]').textContent = dueWords(inv);
   inv.edited = true; $('#rebuildInvoiceBtn').hidden = false;
   refreshInvoiceTotals(); save();
 });
@@ -1374,7 +1311,8 @@ $('#invoiceSheet').addEventListener('click', (ev) => {
   if (del) { inv.lines = inv.lines.filter((l) => l.id !== del.closest('[data-line]').dataset.line); inv.edited = true; save(); renderInvoice(); return; }
   const add = ev.target.closest('[data-add-line]');
   if (add) {
-    inv.lines.push(add.dataset.addLine === 'item' ? line('item', '', 1, 'item', 0) : line('detail', '', 0, 'hrs', 0));
+    const kind = add.dataset.addLine;
+    inv.lines.push(kind === 'item' ? line('item', '', 1, 'item', 0) : kind === 'discount' ? line('item', 'Courtesy discount', 1, 'discount', 0) : line('detail', '', 0, '', 0));
     inv.edited = true; save(); renderInvoice();
     $$('#invoiceSheet [data-line]').pop()?.querySelector('input')?.focus();
   }
@@ -1386,7 +1324,7 @@ function maybeRebuild() {
   buildInvoice(); renderInvoice();
 }
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
-['#invClient', '#invFrom', '#invTo', '#invDetail', '#invIncUnbilled', '#invIncBilled'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
+['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
 $('#rebuildInvoiceBtn').addEventListener('click', maybeRebuild);
 // Save as PDF / Print: afterwards the time on this invoice counts as billed (with an Undo), so it's never billed twice.
 let lastBilled = null;
@@ -1396,18 +1334,21 @@ $('#printInvoiceBtn').addEventListener('click', () => {
   window.print();
   if (inv.sent) return; // printing the same invoice again doesn't bill anything twice
   const ids = inv.entryIds.filter((id) => data.entries.find((x) => x.id === id && !x.billed));
-  lastBilled = { ids, counter: data.settings.invoiceCounter, invoice: inv };
+  const flats = (inv.flatIds || []).filter((id) => project(id) && !project(id).flatBilled);
+  lastBilled = { ids, flats, counter: data.settings.invoiceCounter, invoice: inv };
   data.entries.forEach((x) => { if (ids.includes(x.id)) x.billed = true; });
+  flats.forEach((id) => { project(id).flatBilled = true; });
   data.settings.invoiceCounter = (+data.settings.invoiceCounter || 1) + 1;
   inv.sent = true;
   save(); renderAll();
   const ms = data.entries.filter((x) => ids.includes(x.id)).reduce((s2, x) => s2 + x.durationMs, 0);
   $('#billedNoteText').textContent = ids.length ? `Done. ${short(ms)} for ${inv.client} is now marked as billed.` : 'Done.';
-  $('#billedNote').hidden = !ids.length;
+  $('#billedNote').hidden = !ids.length && !flats.length;
 });
 $('#undoBilledBtn').addEventListener('click', () => {
   if (!lastBilled) return;
   data.entries.forEach((x) => { if (lastBilled.ids.includes(x.id)) x.billed = false; });
+  (lastBilled.flats || []).forEach((id) => { if (project(id)) project(id).flatBilled = false; });
   data.settings.invoiceCounter = lastBilled.counter;
   lastBilled.invoice.sent = false;
   data.invoice = lastBilled.invoice;
@@ -1429,6 +1370,7 @@ for (const el of $$('[data-setting]')) {
     let v = el.hasAttribute('data-number') ? +el.value || 0 : el.value.trim();
     if (el.dataset.setting === 'currency') v = (v || 'CAD').toUpperCase();
     data.settings[el.dataset.setting] = v;
+    if (el.dataset.setting === 'rounding' && data.invoice && !data.invoice.edited) data.invoice = null;
     save(); renderAll();
   });
 }
@@ -1436,6 +1378,61 @@ for (const el of $$('[data-setting]')) {
 for (const el of $$('[data-setting-bool]')) {
   el.addEventListener('change', () => { data.settings[el.dataset.settingBool] = el.checked; save(); renderAll(); });
 }
+
+/* --- "Your hourly rate" helper ---
+   rate = (income goal + business costs) ÷ (weeks × hours a week × billable share)
+   Method from AIGA's "Calculating a freelance rate". Market ranges: Canadian freelance graphic designers,
+   direct clients, CAD (SoloHourly, Aug 2026). Toronto and Vancouver run about 15–20% higher. */
+const MARKET = [
+  { level: 'junior (0 to 2 years)', low: 22, high: 38 },
+  { level: 'mid-level (2 to 5 years)', low: 38, high: 65 },
+  { level: 'senior (5+ years)', low: 65, high: 110 },
+];
+function calcRate() {
+  const r = data.settings.rateIn;
+  const billHrs = (+r.weeks || 0) * (+r.hoursPerWeek || 0) * ((+r.billablePct || 0) / 100);
+  return { billHrs: Math.round(billHrs), rate: billHrs ? Math.ceil(((+r.income || 0) + (+r.costs || 0)) / billHrs) : 0 };
+}
+function renderRateHelper() {
+  const r = data.settings.rateIn;
+  for (const el of $$('[data-rate-in]')) if (document.activeElement !== el) el.value = r[el.dataset.rateIn] ?? '';
+  $('#billableOut').textContent = `${r.billablePct}%`;
+  const { billHrs, rate } = calcRate();
+  $('#rateCalc').textContent = moneyShort(rate);
+  $('#rateMath').textContent = billHrs
+    ? `${money((+r.income || 0) + (+r.costs || 0))} ÷ ${billHrs} billable hours a year. Never charge less than this: it's what covers your costs and pay.`
+    : 'Fill in the weeks and hours to see your rate.';
+  const fit = MARKET.find((m) => rate >= m.low && rate <= m.high);
+  $('#rateMarket').textContent = !rate ? '' : rate < MARKET[0].low
+    ? `That's below what junior designers in Canada usually charge (${moneyShort(MARKET[0].low)} to ${moneyShort(MARKET[0].high)}). You can likely charge more.`
+    : fit ? `In Canada that's a typical rate for a ${fit.level} freelance designer (${moneyShort(fit.low)} to ${moneyShort(fit.high)} an hour). Toronto and Vancouver run 15 to 20 percent higher.`
+      : `That's above the usual senior range in Canada (up to ${moneyShort(MARKET[2].high)}). Be ready to explain your value, or check your billable hours.`;
+  $('#useRateBtn').textContent = +data.settings.defaultRate === rate && data.settings.rateSet ? `Your rate: ${moneyShort(rate)}/h` : `Use ${moneyShort(rate)}/h as my rate`;
+  $('.tax-fields').hidden = !data.settings.taxOn;
+}
+for (const el of $$('[data-rate-in]')) {
+  el.addEventListener('input', () => {
+    data.settings.rateIn[el.dataset.rateIn] = +el.value || 0;
+    save(); renderRateHelper();
+  });
+}
+$('#useRateBtn').addEventListener('click', () => {
+  const { rate } = calcRate();
+  if (!rate) return;
+  const old = +data.settings.defaultRate;
+  data.settings.defaultRate = rate; data.settings.rateSet = true;
+  // projects that were still on the old default rate move to the new one
+  data.projects.forEach((p) => { if (+p.rate === old || !p.rate) p.rate = rate; });
+  save(); renderAll();
+});
+// Typing your own rate counts as setting it
+$('[data-setting=defaultRate]').addEventListener('change', () => { data.settings.rateSet = true; save(); renderAll(); });
+// "Work out your hourly rate" link on the Timer page scrolls to the helper
+document.addEventListener('click', (ev) => {
+  const g = ev.target.closest('[data-goto]');
+  if (g) setTimeout(() => document.getElementById(g.dataset.goto)?.scrollIntoView({ behavior: 'smooth' }), 50);
+});
+
 
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -1456,11 +1453,10 @@ $('#importInput').addEventListener('change', async (ev) => {
 });
 $('#exportCsvBtn').addEventListener('click', () => {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['Date', 'Client', 'Project', 'Service', 'Task', 'Hours', 'Billed', 'Notes'].join(',')];
+  const lines = [['Date', 'Client', 'Project', 'Part', 'Hours', 'Rate', 'Extra work', 'Billed', 'Notes'].join(',')];
   for (const e of data.entries) {
     const p = project(e.projectId);
-    const s = service(p, e.serviceId);
-    lines.push([dateInputValue(e.start), p?.client, p?.name, s?.name, e.task, hours(e.durationMs).toFixed(2), e.billed ? 'yes' : 'no', e.notes].map(q).join(','));
+    lines.push([dateInputValue(e.start), p?.client, p?.name, e.task || 'Whole project', hours(e.durationMs).toFixed(2), rateOf(p), e.extra ? 'yes' : 'no', e.billed ? 'yes' : 'no', e.notes].map(q).join(','));
   }
   download(`designtime-time-${dateInputValue(Date.now())}.csv`, lines.join('\n'), 'text/csv');
 });
@@ -1500,7 +1496,7 @@ $('#popoutBtn').addEventListener('click', async () => {
   miniWin.document.body.appendChild($('#miniTemplate').content.cloneNode(true));
   const d = miniWin.document;
   $('[data-mini=play]', d).addEventListener('click', play);
-  $('[data-mini=stop]', d).addEventListener('click', () => stop());
+  $('[data-mini=calls]', d).addEventListener('click', () => timePart('Calls & emails'));
   $('[data-mini=list]', d).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]');
     if (!b) return;
@@ -1511,7 +1507,8 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=newform]', d).addEventListener('submit', (ev) => {
     ev.preventDefault();
     const input = $('[data-mini=newname]', d);
-    const t = addTask(input.value.trim()); // a blank name is fine: "Untitled task", rename later
+    if (!input.value.trim()) return;
+    const t = addTask(input.value.trim());
     input.value = '';
     switchToTask(t.id, { start: true });
   });
@@ -1523,24 +1520,24 @@ function renderMini() {
   const d = miniWin.document;
   const t = currentTask();
   const p = t ? project(t.projectId) : null;
-  $('[data-mini=task]', d).innerHTML = t ? `${esc(t.name)}<small>${p ? esc(p.name) : ''}</small>` : 'No task yet';
+  const cp = p || currentProject();
+  $('[data-mini=task]', d).innerHTML = `${esc(partName(t))}<small>${cp ? esc(cp.client) + ' · ' + esc(cp.name) : ''}</small>`;
   $('[data-mini=time]', d).textContent = clock(elapsed());
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
-  $('[data-mini=stop]', d).disabled = !currentTask();
-  const list = clientTasks();
+  const list = listedParts().filter((x) => x.name || x.id === data.current.taskId);
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
     miniTabsKey = key;
     $('[data-mini=list]', d).innerHTML = list.map((x) => {
       const on = x.id === data.current.taskId;
       const running = on && isRunning();
-      return `<li><button class="mini-row ${on ? 'is-active' : ''}" data-task="${x.id}" style="--task-color:${esc(project(x.projectId)?.color || '#999')}"
-        aria-label="${running ? 'Pause' : 'Start timing'} ${esc(x.name)}">
+      return `<li><button class="mini-row ${on ? 'is-active' : ''}" data-task="${x.id}"
+        aria-label="${running ? 'Pause' : 'Time'} ${esc(partName(x))}">
         <span class="mini-row-icon" aria-hidden="true">${running ? '❚❚' : '▶'}</span>
-        <span class="mini-row-name">${esc(x.name)}</span></button></li>`;
-    }).join('') || '<li class="hint">No tasks yet. Add one below.</li>';
+        <span class="mini-row-name">${esc(partName(x))}</span>${running ? '<span class="todo-live">Timing</span>' : ''}</button></li>`;
+    }).join('') || '<li class="hint">Timing the whole project. Add a part below if you want a breakdown.</li>';
   }
 }
 
@@ -1563,7 +1560,6 @@ document.addEventListener('click', (ev) => {
 });
 
 $('#playBtn').addEventListener('click', play);
-$('#stopBtn').addEventListener('click', () => stop());
 
 // Keyboard on the Timer screen: Space = start/pause (when you're not typing or on a button)
 document.addEventListener('keydown', (ev) => {
@@ -1573,7 +1569,8 @@ document.addEventListener('keydown', (ev) => {
 });
 
 function renderAll() {
-  if (!task(data.current.taskId) && projectTasks().length && !isRunning()) data.current.taskId = projectTasks()[0].id;
+  const ct = currentTask();
+  if (!isRunning() && (!ct || ct.done || ct.archived || ct.projectId !== currentProject()?.id)) data.current.taskId = null;
   renderBars();
   renderTimerControls();
   renderTodos();
@@ -1582,6 +1579,7 @@ function renderAll() {
   renderClients();
   if ($('#view-invoice').classList.contains('is-active')) renderInvoice();
   renderSettings();
+  renderRateHelper();
 }
 
 $('#invFrom').value = dateInputValue(startOf('month'));

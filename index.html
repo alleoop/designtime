@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Designtime</title>
-  <meta name="description" content="A forgiving time tracker for creative teams: track tasks, switch freely, invoice by the hour, flat fee or retainer.">
+  <meta name="description" content="A forgiving hourly time tracker for new creative freelancers: set your rate, time your work, send an invoice clients trust.">
   <meta name="theme-color" content="#7c3aed">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -17,9 +17,8 @@
     1. Top bar: app name, tabs, pop-out / install / settings buttons
     2. "Timer" view (the main page): client menu + brief & links, big timer, to-do list, time log
     3. "Invoice" view: pick a client, then edit the invoice however you like
-    3b. "Clients" view: an archive of everyone you've worked with
-    4. "Projects" view: an archive of projects, how each is billed, and its services & rates
-    5. "Settings" view: your details, money defaults, account (coming later), backups
+    3b. "Clients" view: everyone you've worked with, their projects and rates
+    5. "Settings" view: your details, hourly rate helper, invoice defaults, sales tax, backups
     6. Pop-up dialogs (edit an entry, a task, a project)
     All the look-and-feel lives in styles.css. All the behaviour lives in app.js.
   -->
@@ -28,9 +27,8 @@
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
       <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
-      <button class="tab" data-view="invoice">Invoice builder</button>
+      <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="clients">Clients</button>
-      <button class="tab" data-view="projects">Project list</button>
     </nav>
     <div class="topbar-actions">
       <button id="popoutBtn" class="icon-btn" aria-label="Float a mini timer on top of other apps" title="Float a mini timer on top of other apps" hidden>⧉</button>
@@ -43,14 +41,10 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-   <!-- Two ways to work: Organized (pick client + project first) or Free flow (sort tasks later) -->
-   <div class="mode-row">
-     <div class="mode-toggle" role="group" aria-label="How do you want to work?">
-       <button type="button" data-mode="organized" aria-pressed="true">Organized</button>
-       <button type="button" data-mode="free" aria-pressed="false">Free flow</button>
-     </div>
-     <span id="modeHint" class="mode-hint"></span>
-   </div>
+   <!-- Shown until you've set your hourly rate once -->
+   <p id="rateNudge" class="rate-nudge" hidden>
+     New here? <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper">Work out your hourly rate</button> first, so every project starts with a rate you can defend.
+   </p>
    <!-- Client and project boxes: pick from the menu, press the arrow to see or edit the details -->
    <div class="pick-row">
     <section class="pick-box" aria-label="Client">
@@ -84,7 +78,7 @@
         <div id="projectLinks" class="links-editor"></div>
         <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
         <label class="field-title">Notes <textarea data-pfield="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
-        <p class="pick-billing"><span id="projectBilling"></span> <button type="button" id="editRatesBtn" class="btn-link">Edit rates</button></p>
+        <p class="pick-billing"><span id="projectBilling"></span> <button type="button" id="editRatesBtn" class="btn-link">Edit rate</button></p>
         <p class="hint">Saves as you type.</p>
       </div>
     </section>
@@ -92,11 +86,11 @@
 
    <div class="col-left">
     <section class="timer-card" aria-labelledby="activeTaskHeading">
-      <h2 id="activeTaskHeading" class="box-title">Active task</h2>
+      <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
       <div class="card-top">
         <span></span>
         <label class="visually-hidden" for="taskInput">Task name</label>
-        <input id="taskInput" class="task-input" type="text" placeholder="Untitled task" maxlength="120">
+        <input id="taskInput" class="task-input" type="text" placeholder="Whole project" maxlength="120">
         <div class="card-top-right">
           <button id="editTaskBtn" class="btn-link">Edit</button>
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
@@ -105,9 +99,18 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
-        <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">✓</span> Log it</button>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
+      <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
+      <div class="away-row">
+        <button type="button" id="awayBtn" class="btn-link" aria-expanded="false" aria-controls="awayForm">I stepped away</button>
+        <form id="awayForm" class="away-form" hidden>
+          <label>Minutes away <input id="awayMins" type="number" min="1" max="600" step="1" value="10"></label>
+          <button type="submit" class="btn-small">Take it off</button>
+          <button type="button" id="awayCancel" class="btn-link btn-link-muted">Cancel</button>
+        </form>
+        <p id="awayMsg" class="hint" role="status"></p>
+      </div>
 
       <!-- Reference pictures: what you worked on, so you remember later -->
       <div id="refsBox" class="refs">
@@ -130,18 +133,18 @@
 
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
-      <h2 id="todoHeading">To-do</h2>
+      <h2 id="todoHeading">Parts <span class="optional">(optional)</span></h2>
+      <p class="hint">Split the project into parts so your invoice shows what you did. Or skip this and time the whole project.</p>
+      <div id="partSuggest" class="part-suggest" aria-label="Suggested parts: press one to add it"></div>
       <form id="newTaskForm" class="new-task">
-        <label class="visually-hidden" for="newTaskInput">Add a task</label>
+        <label class="visually-hidden" for="newTaskInput">Add a part</label>
         <span class="new-task-plus" aria-hidden="true">+</span>
-        <input id="newTaskInput" type="text" maxlength="120" placeholder="Add a task" autocomplete="off">
+        <input id="newTaskInput" type="text" maxlength="120" placeholder="Add your own part" autocomplete="off">
         <button class="btn-small" type="submit">Add</button>
       </form>
       <div id="todoArea">
         <ul id="todoList" class="todo-list"></ul>
-        <p id="todoEmpty" class="empty">No tasks yet. Add what you're working on, or just press Start and name it later.</p>
       </div>
-      <button id="logAllBtn" class="btn btn-log-all" hidden>✓ Log all to time log</button>
 
       <div class="logged">
         <div class="section-head">
@@ -150,7 +153,7 @@
         </div>
         <p class="totals" id="entriesTotals"></p>
         <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
-        <p id="entriesEmpty" class="empty">Nothing logged yet. Tick a task when it's done and its time lands here.</p>
+        <p id="entriesEmpty" class="empty">Nothing logged yet. Press Start; when you pause or switch parts, the time lands here.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
     </section>
@@ -163,20 +166,15 @@
       <h2>Invoice builder</h2>
       <div class="form-grid">
         <label>Client <select id="invClient"></select></label>
-        <fieldset class="inv-include">
-          <legend>Include</legend>
-          <label class="check"><input type="checkbox" id="invIncUnbilled" checked> Unbilled time</label>
-          <label class="check"><input type="checkbox" id="invIncBilled"> Already billed time</label>
-        </fieldset>
         <label>Detail
           <select id="invDetail">
-            <option value="summary">Simple: one line per project</option>
-            <option value="itemised">Itemised: every task listed</option>
+            <option value="summary">Simple: one line per part</option>
+            <option value="itemised">Detailed: every session, with dates and notes</option>
           </select></label>
         <label>From <input type="date" id="invFrom"></label>
         <label>To <input type="date" id="invTo"></label>
       </div>
-      <p class="hint">Rates come from each project's services (Project list). Your name, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
+      <p class="hint">Built from your unbilled time, at each project's rate. Your name, rounding, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
     </section>
 
     <!-- This block is what gets printed / saved as PDF. Every field is editable. -->
@@ -201,7 +199,7 @@
         <h2>Client list</h2>
         <button id="newClientBtn" class="btn-small">+ New client</button>
       </div>
-      <p class="hint">Everyone you've worked with. To work for someone, pick them from the Client menu on the Timer page, or press "Start working" here. Press a name to see their projects.</p>
+      <p class="hint">Everyone you've worked with. Press a name to see their projects and rates. "Start working" takes you to the Timer.</p>
       <ul id="clientsList" class="clients-list"></ul>
       <details id="archivedClientsWrap" class="done-wrap" hidden>
         <summary>Archived (<span id="archivedClientsCount">0</span>)</summary>
@@ -210,31 +208,8 @@
     </section>
   </main>
 
-  <!-- ================= PROJECTS VIEW ================= -->
-  <main id="view-projects" class="view">
-    <section class="panel">
-      <div class="section-head">
-        <h2>Project list</h2>
-        <button id="addProjectBtn" class="btn-small">+ New project</button>
-      </div>
-      <p class="hint">Each project is billed hourly, as a monthly retainer, or as a flat fee. Inside a project, add services with their own rates (for example Logo design $95/h, Social post pack $400 flat).</p>
-      <ul id="projectsList" class="projects-list"></ul>
-      <details id="finishedWrap" class="done-wrap" hidden>
-        <summary>Finished (<span id="finishedCount">0</span>)</summary>
-        <ul id="finishedProjectsList" class="projects-list"></ul>
-      </details>
-    </section>
-  </main>
-
   <!-- ================= SETTINGS VIEW ================= -->
   <main id="view-settings" class="view">
-    <section class="panel">
-      <h2>Account</h2>
-      <p class="hint">No account needed. Everything is saved on this computer. Signing in to sync between devices and share with a team is planned for later.</p>
-      <div class="panel-actions"><button class="btn" disabled aria-disabled="true">Sign in (coming soon)</button></div>
-    </section>
-
-
     <section class="panel">
       <h2>You / your studio</h2>
       <p class="hint">Shown at the top of every invoice.</p>
@@ -245,16 +220,57 @@
       </div>
     </section>
 
+    <!-- Rate helper: what you need to earn ÷ the hours you can really bill, then a market check -->
+    <section class="panel" id="rateHelper">
+      <h2>Your hourly rate</h2>
+      <p class="hint">Answer four questions. Your rate should cover what you need to earn, divided by the hours you can actually bill.</p>
+      <div class="form-grid">
+        <label>What do you want to earn in a year, before tax? <input type="number" min="0" step="500" data-rate-in="income" placeholder="45000"></label>
+        <label>What does your business cost a year? <input type="number" min="0" step="100" data-rate-in="costs" placeholder="5000">
+          <span class="hint">Software, computer, internet, fonts, insurance, accountant.</span></label>
+        <label>Weeks you'll work a year <input type="number" min="1" max="52" step="1" data-rate-in="weeks" placeholder="46">
+          <span class="hint">Leave room for holidays and sick days.</span></label>
+        <label>Hours you'll work a week <input type="number" min="1" max="80" step="1" data-rate-in="hoursPerWeek" placeholder="35"></label>
+        <label class="span-2">How much of that time is client work you can bill?
+          <span class="range-row"><input type="range" min="30" max="90" step="5" data-rate-in="billablePct" aria-describedby="billableHelp"> <output id="billableOut">60%</output></span>
+          <span class="hint" id="billableHelp">Finding clients, admin and learning aren't billable. Most designers bill 50 to 80 percent of their time.</span></label>
+      </div>
+      <div class="rate-result" aria-live="polite">
+        <p class="rate-big"><span id="rateCalc">$0</span><small> an hour</small></p>
+        <p id="rateMath" class="hint"></p>
+        <p id="rateMarket" class="rate-market"></p>
+        <button type="button" id="useRateBtn" class="btn btn-primary">Use this rate</button>
+        <label class="rate-own">Or type your own rate <input type="number" min="0" step="1" data-setting="defaultRate" data-number></label>
+        <p class="hint">New projects start at this rate. You can change any project's rate in Clients. Recalculate once or twice a year.</p>
+      </div>
+    </section>
+
     <section class="panel">
-      <h2>Money</h2>
+      <h2>Invoices</h2>
       <div class="form-grid">
         <label>Currency (3 letters) <input type="text" maxlength="3" placeholder="CAD" data-setting="currency"></label>
-        <label>Default hourly rate for new projects <input type="number" min="0" step="0.01" data-setting="defaultRate" data-number></label>
-        <label>Tax name <input type="text" placeholder="HST" data-setting="taxLabel"></label>
-        <label>Tax % <input type="number" min="0" step="0.01" placeholder="13" data-setting="taxPct" data-number></label>
+        <label>Round time on invoices to
+          <select data-setting="rounding" data-number>
+            <option value="6">Nearest 6 minutes (0.1 hour)</option>
+            <option value="15">Nearest 15 minutes</option>
+            <option value="0">Don't round</option>
+          </select>
+          <span class="hint">Tell clients your rounding up front.</span></label>
         <label>Payment due after (days) <input type="number" min="0" step="1" data-setting="dueDays" data-number></label>
         <label>Next invoice number <input type="number" min="1" step="1" data-setting="invoiceCounter" data-number></label>
         <label class="span-2">Invoice notes / payment instructions <textarea rows="3" placeholder="E-transfer to ... Thank you!" data-setting="invoiceNotes"></textarea></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Sales tax</h2>
+      <p class="hint">In Canada you only have to register for GST/HST once you earn more than $30,000 in four quarters in a row. Until then, leave this off.</p>
+      <label class="check"><input type="checkbox" data-setting-bool="taxOn"> I'm registered for GST/HST</label>
+      <div class="form-grid tax-fields">
+        <label>GST/HST number <input type="text" maxlength="30" placeholder="123456789 RT0001" data-setting="taxNumber"></label>
+        <label>Tax name <input type="text" placeholder="HST" data-setting="taxLabel"></label>
+        <label>Tax % <input type="number" min="0" step="0.01" placeholder="13" data-setting="taxPct" data-number>
+          <span class="hint">Ontario HST is 13%.</span></label>
       </div>
     </section>
 
@@ -274,23 +290,12 @@
 
   <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
     <form method="dialog" id="taskForm">
-      <h3 id="taskDialogTitle">Task</h3>
-      <label>Task name <input type="text" name="name" required maxlength="120" placeholder="Logo sketches"></label>
+      <h3 id="taskDialogTitle">Part</h3>
+      <label>Part name <input type="text" name="name" maxlength="120" placeholder="Sketches"></label>
       <label>Project <select name="projectId"></select></label>
-      <fieldset class="service-fields">
-        <legend>Service</legend>
-        <p class="hint">The kind of work, like "Logo design" or "Social post pack". It decides how this is charged on the invoice. Pick one you've used before or type a new one; new ones are saved to the project for next time.</p>
-        <label>Service name <input type="text" name="serviceName" list="taskSvcList" maxlength="60" placeholder="e.g. Logo design" autocomplete="off"></label>
-        <datalist id="taskSvcList"></datalist>
-        <div class="seg" role="radiogroup" aria-label="How it's charged">
-          <label><input type="radio" name="serviceType" value="hourly" checked> Per hour</label>
-          <label><input type="radio" name="serviceType" value="flat"> Flat fee</label>
-        </div>
-        <p class="hint" data-type-help></p>
-        <label><span data-amount-label>Rate per hour</span> <input type="number" name="amount" min="0" step="0.01" placeholder="75"></label>
-      </fieldset>
+      <label class="check extra-field"><input type="checkbox" name="extra"> Extra work beyond the agreed price (billed at the hourly rate)</label>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-danger" id="removeTaskBtn">Delete task</button>
+        <button type="button" class="btn btn-danger" id="removeTaskBtn">Remove part</button>
         <span class="spacer"></span>
         <button value="cancel" class="btn" formnovalidate>Cancel</button>
         <button value="save" class="btn btn-primary">Save</button>
@@ -300,25 +305,15 @@
 
   <dialog id="entryDialog" aria-labelledby="entryDialogTitle">
     <form method="dialog" id="entryForm">
-      <h3 id="entryDialogTitle">Edit entry</h3>
+      <h3 id="entryDialogTitle">Edit time</h3>
       <p id="entryDialogNote" class="hint" hidden></p>
-      <label>Task <input type="text" name="task" required maxlength="120"></label>
       <label>Project <select name="projectId"></select></label>
-      <fieldset class="service-fields">
-        <legend>Service</legend>
-        <p class="hint">The kind of work, like "Logo design" or "Social post pack". It decides how this is charged on the invoice. Pick one you've used before or type a new one; new ones are saved to the project for next time.</p>
-        <label>Service name <input type="text" name="serviceName" list="entrySvcList" maxlength="60" placeholder="e.g. Logo design" autocomplete="off"></label>
-        <datalist id="entrySvcList"></datalist>
-        <div class="seg" role="radiogroup" aria-label="How it's charged">
-          <label><input type="radio" name="serviceType" value="hourly" checked> Per hour</label>
-          <label><input type="radio" name="serviceType" value="flat"> Flat fee</label>
-        </div>
-        <p class="hint" data-type-help></p>
-        <label><span data-amount-label>Rate per hour</span> <input type="number" name="amount" min="0" step="0.01" placeholder="75"></label>
-      </fieldset>
+      <label>Part (optional) <input type="text" name="task" maxlength="120" placeholder="Whole project" list="entryPartList" autocomplete="off"></label>
+      <datalist id="entryPartList"></datalist>
       <label>Date <input type="date" name="date" required></label>
-      <label>Time spent <input type="text" name="duration" placeholder="1:30 or 90m or 1.5h" required></label>
-      <label>Notes <textarea name="notes" rows="2"></textarea></label>
+      <label>Time spent <input type="text" name="duration" placeholder="20m, 1:30 or 1.5h" required></label>
+      <label>Note for the client (optional) <textarea name="notes" rows="2" placeholder="Moved logo left after client feedback"></textarea></label>
+      <label class="check extra-field"><input type="checkbox" name="extra"> Extra work beyond the agreed price (billed at the hourly rate)</label>
       <label class="check"><input type="checkbox" name="billed"> Already billed</label>
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="deleteEntryBtn">Delete</button>
@@ -335,30 +330,18 @@
       <label>Project name <input type="text" name="name" required maxlength="80" placeholder="Brand refresh"></label>
       <label>Client <input type="text" name="client" required maxlength="80" placeholder="Acme Co." list="clientSuggestions"></label>
       <datalist id="clientSuggestions"></datalist>
-      <label>Colour <input type="color" name="color" value="#7c3aed"></label>
 
       <fieldset>
-        <legend>How is this project billed?</legend>
-        <label class="check"><input type="radio" name="billing" value="hourly" checked> By the hour (each service's rate)</label>
-        <label class="check"><input type="radio" name="billing" value="retainer"> Monthly retainer</label>
-        <label class="check"><input type="radio" name="billing" value="flat"> Flat fee for the whole project</label>
+        <legend>How is this project charged?</legend>
+        <label class="check"><input type="radio" name="billing" value="hourly" checked> By the hour</label>
+        <label class="check"><input type="radio" name="billing" value="flat"> One agreed price (flat fee)</label>
       </fieldset>
-      <div class="billing-retainer">
-        <label>Monthly retainer fee <input type="number" name="retainerFee" min="0" step="0.01" placeholder="2000"></label>
-        <label>Hours included per month <input type="number" name="retainerHours" min="0" step="0.25" placeholder="25"></label>
-        <p class="hint">Hours over this are billed at each service's hourly rate.</p>
-      </div>
+      <label><span data-rate-label>Hourly rate</span> <input type="number" name="rate" min="0" step="0.01" placeholder="52"></label>
       <div class="billing-flat">
-        <label>Project price <input type="number" name="flatFee" min="0" step="0.01" placeholder="3500"></label>
-        <p class="hint">Time is still tracked and listed on the invoice so the client sees the work.</p>
+        <label>Agreed price <input type="number" name="flatFee" min="0" step="0.01" placeholder="1500"></label>
+        <label>Revision rounds included <input type="number" name="rounds" min="0" max="20" step="1" placeholder="2"></label>
+        <p class="hint">Most freelancers include two rounds. Mark later rounds as "Extra work" and they're billed at the hourly rate. Your time is still tracked and listed, so the client sees the work.</p>
       </div>
-
-      <fieldset>
-        <legend>Services &amp; rates</legend>
-        <p class="hint">Hourly services are billed by time tracked. Flat-price services are added once per invoice, on top of any retainer or flat fee.</p>
-        <div id="servicesEditor" class="services-editor"></div>
-        <button type="button" id="addServiceBtn" class="btn-small">+ Add service</button>
-      </fieldset>
 
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="archiveProjectBtn">Archive</button>
@@ -387,12 +370,12 @@
       <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
       <div class="mini-controls">
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
-        <button class="btn-round" data-mini="stop" aria-label="Log this task to the time log">✓</button>
       </div>
-      <ul class="mini-list" data-mini="list" aria-label="Your tasks: press one to time it"></ul>
+      <ul class="mini-list" data-mini="list" aria-label="Parts: press one to time it"></ul>
+      <button type="button" class="mini-quick" data-mini="calls">+ Calls &amp; emails</button>
       <form class="mini-new" data-mini="newform">
-        <label class="visually-hidden" for="miniNewName">Add a task</label>
-        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a task">
+        <label class="visually-hidden" for="miniNewName">Add a part</label>
+        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a part">
       </form>
     </div>
   </template>
