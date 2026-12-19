@@ -318,15 +318,18 @@ function pause() {
   data.current.sessionMs = (data.current.sessionMs || 0) + Date.now() - data.current.startedAt;
   data.current.startedAt = null;
   save(); renderAll();
-  $('#timerHint').textContent = 'Paused. Resume, or press "Add to project" to put this time in your breakdown.';
+  $('#timerHint').textContent = 'Paused. Your time is saved in the breakdown. Resume, or start a new task.';
 }
-/** "Add to project": the stopwatch's time goes onto its branch, and the stopwatch starts again from zero. */
-function addToProject() {
+/** "Start a new task": this task's time stays in the breakdown, and the timer is cleared for the next one. */
+function startNewTask() {
   const t = currentTask();
   if (isRunning()) pause();
   const ms = commitSession();
+  data.current.taskId = null;
   save(); renderAll();
-  if (ms >= 1000) $('#timerHint').textContent = `Added ${short(ms)} to ${partName(t)}. Tick it and press Log when it's final.`;
+  const input = $('#taskInput');
+  input.value = ''; input.focus();
+  $('#timerHint').textContent = `${ms >= 1000 ? `${short(ms)} on ${partName(t)} is in your breakdown. ` : ''}Name your next task, then press Start.`;
 }
 /** Switch branches in one go: the time so far is added to the old one, and the new one starts if the timer was running. */
 function switchToTask(id, { start = false } = {}) {
@@ -350,7 +353,7 @@ function logBranches(ids) {
     if (!t) continue;
     if (t.id === data.current.taskId) { if (isRunning()) pause(); commitSession(); }
     const rows = data.entries.filter((e) => e.taskId === t.id && e.draft);
-    rows.forEach((e) => { e.draft = false; ms += e.durationMs; });
+    rows.forEach((e) => { e.draft = false; ms += e.durationMs; e.refs = [...new Set([...(e.refs || []), ...(t.refs || [])])]; e.links = [...(t.links || [])]; });
     if (t.name) { t.done = true; n++; if (data.current.taskId === t.id) data.current.taskId = null; }
     ticked.delete(id);
   }
@@ -416,9 +419,9 @@ function renderTimerControls() {
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
   input.placeholder = t && !t.name && (hasTimer() || running) ? `${p ? p.name : 'Project'}: whole project` : 'What are you working on?';
-  $('#wholeBtn').hidden = running || (t && !t.name && hasTimer());
+  $('#wholeWrap').hidden = running || (t && !t.name && hasTimer());
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
-  $('#addToProjectBtn').hidden = !hasTimer();
+  $('#newTaskBtn').hidden = !hasTimer() || running;
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
@@ -431,7 +434,7 @@ function renderTimerControls() {
   renderRefs();
   renderTimer();
 }
-$('#addToProjectBtn').addEventListener('click', addToProject);
+$('#newTaskBtn').addEventListener('click', startNewTask);
 // "Just time the whole project": no task name needed
 $('#wholeBtn').addEventListener('click', () => {
   $('#taskInput').value = '';
@@ -480,8 +483,8 @@ function branchHtml(t, isMain) {
     <span class="todo-main">
       <span class="todo-name">${esc(partName(t))}</span>
       <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
+      ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}">${refs ? `${refs} reference${refs === 1 ? '' : 's'} · add more` : '+ Add reference'}</button>`}
     </span>
-    ${refs ? `<span class="todo-refs">${refs} ref${refs === 1 ? '' : 's'}</span>` : ''}
     ${timeCellHtml(t)}
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
     ${isMain ? '<span class="todo-edit-spacer"></span>' : `<button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`}
@@ -541,6 +544,8 @@ $('#todoArea').addEventListener('click', (ev) => {
     const inp = $(`[data-time-edit="${id}"]`); inp.focus(); inp.select();
     return;
   }
+  const rf = ev.target.closest('[data-ref-task]');
+  if (rf) { openRefDialog(rf.dataset.refTask); return; }
   const ed = ev.target.closest('[data-edit-task]');
   if (ed) openTaskDialog(ed.dataset.editTask);
 });
@@ -656,7 +661,7 @@ async function shrinkImage(file) {
 async function addRefs(files) {
   const imgs = [...files].filter((f) => f.type.startsWith('image/'));
   if (!imgs.length) return;
-  const t = ensureTask();
+  const t = ensureRefTask();
   t.refs = t.refs || [];
   for (const f of imgs) {
     const id = uid();
@@ -686,8 +691,24 @@ function refLinksHtml(links, owner) {
     return `<span class="ref-link"><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>${owner ? `<button type="button" class="ref-link-x" data-link-remove="${i}" aria-label="Remove link ${esc(text)}">✕</button>` : ''}</span>`;
   }).join('');
 }
+/* Which task the Reference box is for: the one being timed, or a task you opened from the breakdown. */
+let refTargetId = null;
+const refTask = () => (refTargetId ? task(refTargetId) : currentTask());
+const ensureRefTask = () => (refTargetId ? task(refTargetId) : ensureTask());
+function openRefDialog(id) {
+  refTargetId = id;
+  $('#refDialogTitle').textContent = `Reference for ${partName(task(id))}`;
+  $('#refDialogBody').appendChild($('#refsBox'));
+  renderRefs();
+  $('#refDialog').showModal();
+}
+$('#refDialog').addEventListener('close', () => {
+  refTargetId = null;
+  $('#refsWrap').appendChild($('#refsBox'));
+  renderAll();
+});
 function renderRefs() {
-  const t = currentTask();
+  const t = refTask();
   const ids = t?.refs || [];
   $('#refList').innerHTML = refThumbsHtml(ids, `task:${t?.id || ''}`, t?.name || 'this task');
   $('#refLinks').innerHTML = refLinksHtml(t?.links || [], true);
@@ -708,7 +729,7 @@ $('#refLinkForm').addEventListener('submit', (ev) => {
   const input = $('#refLinkInput');
   const href = /^\S+\.\S+$/.test(input.value.trim()) ? safeUrl(input.value) : '';
   if (!href) { input.setCustomValidity('Paste a web link, like figma.com/file/…'); input.reportValidity(); return; }
-  const t = ensureTask();
+  const t = ensureRefTask();
   t.links = [...(t.links || []), { url: input.value.trim(), label: '' }];
   input.value = '';
   save(); renderAll();
@@ -716,7 +737,7 @@ $('#refLinkForm').addEventListener('submit', (ev) => {
 $('#refLinkInput').addEventListener('input', (ev) => ev.target.setCustomValidity(''));
 $('#refLinks').addEventListener('click', (ev) => {
   const x = ev.target.closest('[data-link-remove]');
-  const t = currentTask();
+  const t = refTask();
   if (!x || !t || !confirm('Remove this link?')) return;
   t.links.splice(+x.dataset.linkRemove, 1);
   save(); renderAll();
@@ -983,13 +1004,17 @@ function renderBars() {
       + '<option value="__new">+ New project…</option>';
     ps.value = p ? p.id : '';
   }
+  const noClient = !c;
+  ps.disabled = noClient;
+  $('#projectBox').classList.toggle('is-disabled', noClient);
+  if (noClient) ps.innerHTML = '<option value="">Choose a client first</option>';
   $('#projectInfo').hidden = !(projectOpen && p);
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
   const links = (p?.links || []).filter((l) => safeUrl(l.url));
   const first = (p?.brief || '').split('\n').find((x) => x.trim()) || '';
   $('#projectSummary').textContent = !p || projectOpen ? '' : [first.length > 60 ? first.slice(0, 60) + '…' : first,
-    links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'No brief yet';
+    links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || (c ? 'No brief yet' : 'Each client has their own projects.');
   if (p) {
     $('#projectBilling').textContent = billingText(p);
   }

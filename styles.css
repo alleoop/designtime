@@ -551,3 +551,10 @@ li.client-card:hover { outline: none; }
 
 .whole-btn { display: block; margin: 8px auto 0; }
 .plan-first { margin-left: 26px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: var(--radius-small); color: var(--muted); font-size: 0.85rem; list-style: none; }
+
+.whole-wrap { display: grid; justify-items: center; gap: 2px; margin-top: 8px; }
+.whole-wrap .whole-btn { margin: 0; }
+.ref-line { justify-self: start; border: 0; background: none; padding: 0; margin-top: 2px; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pick-box.is-disabled { opacity: 0.45; }
+.pick-box.is-disabled select { cursor: not-allowed; }
+#refDialog { width: min(520px, 92vw); }

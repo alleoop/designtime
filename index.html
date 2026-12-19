@@ -67,7 +67,7 @@
       </div>
     </section>
 
-    <section class="pick-box" aria-label="Project">
+    <section class="pick-box" id="projectBox" aria-label="Project">
       <div class="pick-head">
         <label for="projectSelect" class="pick-label">Project</label>
         <select id="projectSelect" class="pick-select"></select>
@@ -101,9 +101,12 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
-        <button id="addToProjectBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Add to project</button>
+        <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
       </div>
-      <button type="button" id="wholeBtn" class="btn-link whole-btn">Just time the whole project</button>
+      <div id="wholeWrap" class="whole-wrap">
+        <button type="button" id="wholeBtn" class="btn-link whole-btn">Just time the whole project</button>
+        <span class="hint">Break it down later, or don't.</span>
+      </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
       <div class="away-row">
@@ -376,6 +379,15 @@
         <span class="spacer"></span>
         <button value="close" class="btn btn-primary">Close</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- References for a task in the breakdown: the same Reference box, opened for that task -->
+  <dialog id="refDialog" aria-labelledby="refDialogTitle">
+    <form method="dialog">
+      <h3 id="refDialogTitle">Reference</h3>
+      <div id="refDialogBody"></div>
+      <div class="dialog-actions"><span class="spacer"></span><button value="close" class="btn btn-primary">Done</button></div>
     </form>
   </dialog>
 

@@ -1,6 +1,6 @@
 // Service worker: lets the installed app open even with no internet.
 // When you change the app, bump the version number so people get the new files.
-const VERSION = 'designtime-v26';
+const VERSION = 'designtime-v27';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
