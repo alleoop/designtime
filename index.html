@@ -103,8 +103,9 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <!-- Say it like a sentence. Leave it blank to time the whole project. -->
       <div class="working-on">
+        <p id="blankTip" class="tip-down">No tasks, just the whole project? Leave this blank. You can add tasks later!</p>
         <label for="taskInput">I'm working on</label>
-        <input id="taskInput" class="task-box" type="text" placeholder="Optional. Leave blank for the whole project" maxlength="120" autocomplete="off">
+        <input id="taskInput" class="task-box" type="text" placeholder="Sketches" aria-describedby="blankTip" maxlength="120" autocomplete="off">
       </div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
@@ -396,8 +397,8 @@
       <ul class="mini-list" data-mini="list" aria-label="Parts: press one to time it"></ul>
       <button type="button" class="mini-quick" data-mini="calls">+ Admin (meetings &amp; consultations)</button>
       <form class="mini-new" data-mini="newform">
-        <label class="visually-hidden" for="miniNewName">Add a part</label>
-        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a part">
+        <label class="visually-hidden" for="miniNewName">Add a task</label>
+        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a task">
       </form>
     </div>
   </template>

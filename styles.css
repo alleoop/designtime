@@ -605,3 +605,8 @@ li.client-card:hover { outline: none; }
 .working-on .scribble { display: block; margin: 8px 0 0; transform: none; font-size: 1.25rem; color: var(--muted); }
 .timer-card > .controls { margin-top: 22px; }
 .rate-now { color: var(--muted); }
+
+/* Tooltip above the task box, pointing down at it */
+.tip-down { position: relative; margin: 0 0 14px; padding: 8px 12px; border-radius: 10px; background: var(--text); color: #fff; font-size: 0.85rem; line-height: 1.35; }
+.tip-down::after { content: ""; position: absolute; left: 24px; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--text); }
+.mini-row-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.8rem; flex: none; }

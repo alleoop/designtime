@@ -383,7 +383,8 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Optional. Leave blank for the whole project';
+  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Sketches';
+  $('#blankTip').hidden = hasTimer();
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
   $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
@@ -1657,7 +1658,8 @@ function renderMini() {
   const p = t ? project(t.projectId) : null;
   const cp = p || currentProject();
   $('[data-mini=task]', d).innerHTML = `${esc(partName(t))}<small>${cp ? esc(cp.client) + ' · ' + esc(cp.name) : ''}</small>`;
-  $('[data-mini=time]', d).textContent = clock(elapsed());
+  // the task's total so far (today's draft + this stretch), so switching tasks doesn't look like a reset
+  $('[data-mini=time]', d).textContent = clock(taskMs(t));
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
@@ -1673,9 +1675,10 @@ function renderMini() {
       return `<li><button class="mini-row ${on ? 'is-active' : ''}" data-task="${x.id}"
         aria-label="${running ? 'Pause' : 'Time'} ${esc(partName(x))}">
         <span class="mini-row-icon" aria-hidden="true">${running ? '❚❚' : '▶'}</span>
-        <span class="mini-row-name">${esc(partName(x))}</span>${running ? '<span class="todo-live">Timing</span>' : ''}</button></li>`;
-    }).join('') || '<li class="hint">Add a part below to split your time, or just press Start.</li>';
+        <span class="mini-row-name">${esc(partName(x))}</span>${running ? '<span class="todo-live">Timing</span>' : ''}<span class="mini-row-time" data-mini-time="${x.id}"></span></button></li>`;
+    }).join('') || '<li class="hint">Add a task below to split your time, or just press Start.</li>';
   }
+  for (const x of list) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = short(taskMs(x)); }
 }
 
 /* ---------- 9. START-UP ---------- */
