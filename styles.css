@@ -595,3 +595,13 @@ li.client-card:hover { outline: none; }
 .refs-wrap > summary { display: block; margin-top: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-small); text-align: left; list-style: none; }
 .refs-wrap > summary::-webkit-details-marker { display: none; }
 @media (max-width: 560px) { .start-row { grid-template-columns: 1fr; justify-items: center; } .start-row > span:first-child { display: none; } .start-row .scribble { text-align: center; } }
+
+/* v35: clearer Now timing hierarchy: plain text box, note under it, Start last */
+.working-on { display: block; max-width: 380px; margin: 14px auto 0; text-align: left; font-size: 1rem; }
+.working-on label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--text); font-size: 1rem; }
+.task-box { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 1rem;
+  border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--surface); color: var(--text); }
+.task-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.working-on .scribble { display: block; margin: 8px 0 0; transform: none; font-size: 1.25rem; color: var(--muted); }
+.timer-card > .controls { margin-top: 22px; }
+.rate-now { color: var(--muted); }

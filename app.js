@@ -383,7 +383,7 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'a task (optional)';
+  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'e.g. Sketches';
   $('#blankNote').hidden = hasTimer();
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
@@ -397,12 +397,7 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
-  const rs = data.settings.rateSet, noClients = !data.clients.length;
-  $('#rateNudge').hidden = rs && !noClients;
-  $('#rateNudgeText').textContent = rs
-    ? `Your hourly rate is ${moneyShort(+data.settings.defaultRate)}/h. Every new project starts with it.`
-    : "What's your rate? Work it out first, so every project starts with a rate you can defend.";
-  $('#rateNudgeBtn').textContent = rs ? 'Change my rate' : 'Work out your hourly rate';
+  $('#rateNudgeText').textContent = `(${data.settings.rateSet ? 'Your rate' : 'Default for now'}: ${moneyShort(+data.settings.defaultRate)}/h)`;
   renderRefs();
   renderTimer();
 }

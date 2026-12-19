@@ -43,10 +43,11 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-   <!-- Get started: shown until you've set a rate, and on a fresh start (no clients yet) -->
-   <p id="rateNudge" class="rate-nudge" hidden>
-     <strong>Get started:</strong> <span id="rateNudgeText">What's your rate?</span>
-     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Work out your hourly rate</button>
+   <!-- Always visible for now: help for people who don't know what to charge yet -->
+   <p id="rateNudge" class="rate-nudge">
+     <strong>Don't know your rate?</strong>
+     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Start here</button>
+     <span id="rateNudgeText" class="rate-now"></span>
    </p>
    <div class="col-left">
     <!-- Details: client and project in one box. Pick from the menu, press the arrow to see or edit them. -->
@@ -102,20 +103,18 @@
       </div>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <!-- Say it like a sentence. Leave it blank to time the whole project. -->
-      <label class="working-on" for="taskInput"><span>I'm working on</span>
-        <input id="taskInput" class="task-input" type="text" placeholder="a task (optional)" maxlength="120" autocomplete="off"></label>
-      <div class="start-row">
-        <span></span>
-        <div class="controls">
-          <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
-          <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
-        </div>
-        <p id="blankNote" class="scribble"><span aria-hidden="true">↖</span> No tasks, just whole project? Leave this blank. You can add it later!</p>
+      <div class="working-on">
+        <label for="taskInput">I'm working on</label>
+        <input id="taskInput" class="task-box" type="text" placeholder="e.g. Sketches" maxlength="120" autocomplete="off" aria-describedby="blankNote">
+        <p id="blankNote" class="scribble"><span aria-hidden="true">↑</span> No tasks, just whole project? Leave this blank. You can add it later!</p>
+      </div>
+      <div class="controls">
+        <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
+        <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Reference pictures: what you worked on, so you remember later -->
-      <details id="refsWrap" class="refs-wrap">
-      <summary><span aria-hidden="true">📎</span> Add attachments</summary>
+      <div id="refsWrap" hidden>
       <div id="refsBox" class="refs">
         <div class="refs-head">
           <span class="box-title">Attachments</span>
@@ -131,7 +130,7 @@
         </form>
         <p id="refEmpty" class="hint">Attach sketches, screenshots, PDFs or any file. You can also paste (Ctrl+V or ⌘V) or drop files here.</p>
       </div>
-      </details>
+      </div>
     </section>
    </div>
 
