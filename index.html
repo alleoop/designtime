@@ -45,9 +45,8 @@
   <main id="view-timer" class="view timer-layout is-active">
    <!-- Always visible for now: help for people who don't know what to charge yet -->
    <p id="rateNudge" class="rate-nudge">
-     <strong>Don't know your rate?</strong>
-     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Start here</button>
-     <span id="rateNudgeText" class="rate-now"></span>
+     <span id="rateNudgeText"></span>
+     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Set it up here</button>
    </p>
    <div class="col-left">
     <!-- Details: client and project in one box. Pick from the menu, press the arrow to see or edit them. -->
@@ -105,8 +104,7 @@
       <!-- Say it like a sentence. Leave it blank to time the whole project. -->
       <div class="working-on">
         <label for="taskInput">I'm working on</label>
-        <input id="taskInput" class="task-box" type="text" placeholder="e.g. Sketches" maxlength="120" autocomplete="off" aria-describedby="blankNote">
-        <p id="blankNote" class="scribble"><span aria-hidden="true">↑</span> No tasks, just whole project? Leave this blank. You can add it later!</p>
+        <input id="taskInput" class="task-box" type="text" placeholder="Optional. Leave blank for the whole project" maxlength="120" autocomplete="off">
       </div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>

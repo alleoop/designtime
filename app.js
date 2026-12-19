@@ -383,8 +383,7 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'e.g. Sketches';
-  $('#blankNote').hidden = hasTimer();
+  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Optional. Leave blank for the whole project';
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
   $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
@@ -397,7 +396,11 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
-  $('#rateNudgeText').textContent = `(${data.settings.rateSet ? 'Your rate' : 'Default for now'}: ${moneyShort(+data.settings.defaultRate)}/h)`;
+  const r = moneyShort(+data.settings.defaultRate);
+  $('#rateNudgeText').textContent = data.settings.rateSet
+    ? `Your current default rate is ${r}/h. Every new project starts with it.`
+    : `Let's set up your hourly default rate. Until you do, your current default is ${r}/h.`;
+  $('#rateNudgeBtn').textContent = data.settings.rateSet ? 'Change it here' : 'Set it up here';
   renderRefs();
   renderTimer();
 }
