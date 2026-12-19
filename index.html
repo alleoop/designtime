@@ -29,6 +29,7 @@
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
       <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
+      <button class="tab" data-view="projects">Recent projects</button>
       <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="clients">Clients</button>
     </nav>
@@ -79,12 +80,12 @@
       <p id="projectSummary" class="pick-summary"></p>
       <div id="projectInfo" class="pick-info" hidden>
         <label class="field-title">Project name <input id="pName" type="text" data-pfield="name" maxlength="80" placeholder="Brand refresh" autocomplete="off"></label>
-        <label class="field-title">What they're asking for
-          <textarea data-pfield="brief" rows="4" placeholder="Paste their email, or list the deliverables: logo refresh, 3 social templates, due Jan 15…"></textarea></label>
+        <label class="field-title">Due date <span class="optional">(optional)</span> <input type="date" data-pfield="due"></label>
+        <label class="field-title">Brief and notes
+          <textarea data-pfield="brief" rows="5" placeholder="Paste their email or list the deliverables (logo refresh, 3 social templates…), plus anything else to remember"></textarea></label>
         <span class="field-title">Links &amp; files</span>
         <div id="projectLinks" class="links-editor"></div>
         <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
-        <label class="field-title">Notes <textarea data-pfield="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
         <p class="pick-billing"><span id="projectBilling"></span> <button type="button" id="editRatesBtn" class="btn-link">Edit rate</button></p>
         <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
@@ -95,15 +96,15 @@
       <div class="timer-head">
         <h2 id="activeTaskHeading" class="timer-meta"><span id="timerDate"></span> <span aria-hidden="true">·</span> <span id="timerProject">Project</span></h2>
         <div class="card-top-right">
-          <button id="editTaskBtn" class="btn-link">Edit</button>
+          <button id="resetBtn" class="btn-link" hidden>Reset</button>
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
         </div>
       </div>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-      <!-- Progress bar: fills toward the next hour. Each "Mark a switch" starts a new coloured chunk. -->
+      <!-- Progress bar: fills toward the next hour. Each "Mark a switch" adds a coloured chunk and starts a new task timer. -->
       <div id="chunkWrap" class="chunk-wrap" hidden>
         <div id="chunkBar" class="chunk-bar" role="img"></div>
-        <p id="chunkLegend" class="chunk-legend"></p>
+        <p id="projectTotal" class="chunk-legend"></p>
       </div>
       <!-- Optional: name it first if you like to plan. Leave it blank to just start. -->
       <div class="working-on">
@@ -115,16 +116,6 @@
         <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Mark a switch</button>
         <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> Stop</button>
       </div>
-      <!-- After Stop: say what each chunk was, or skip -->
-      <section id="sortPanel" class="sort-panel" hidden aria-labelledby="sortHeading">
-        <h3 id="sortHeading">Nice work! What was each chunk?</h3>
-        <p class="hint">Tap a label or type your own. Or skip, and it all counts as whole-project time.</p>
-        <ol id="sortList" class="sort-list"></ol>
-        <div class="sort-actions">
-          <button type="button" id="sortSave" class="btn btn-primary">Save to breakdown</button>
-          <button type="button" id="sortSkip" class="btn">Skip: keep it as whole project</button>
-        </div>
-      </section>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Reference pictures: what you worked on, so you remember later -->
       <div id="refsWrap" hidden>
@@ -219,6 +210,17 @@
   </main>
 
   <!-- ================= CLIENTS VIEW (archive) ================= -->
+  <main id="view-projects" class="view">
+    <section class="panel">
+      <div class="section-head">
+        <h2>Recent projects</h2>
+        <button type="button" class="btn-small" data-proj-sort>Newest first ↓</button>
+      </div>
+      <p class="hint">Every project you've started. "Start working" takes you to the Timer.</p>
+      <ul id="projectsGrid" class="project-cards"></ul>
+    </section>
+  </main>
+
   <main id="view-clients" class="view">
     <section class="panel">
       <div class="section-head">

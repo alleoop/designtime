@@ -34,14 +34,14 @@ const LONG_SESSION_HOURS = 3; // ask "is this right?" when a single timer runs l
 
 function defaultData() {
   return {
-    version: 4,
+    version: 5,
     projects: [],
     tasks: [], // parts are optional
     entries: [],
     current: { taskId: null, startedAt: null },
     invoice: null,
     files: {}, // attachment names and kinds (the files themselves are in the browser's file storage)
-    settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 50, rateSet: false,
+    settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 35, rateSet: false,
       rateIn: { income: 45000, costs: 5000, weeks: 46, hoursPerWeek: 35, billablePct: 60 },
       rounding: 6, taxOn: false, taxNumber: '', taxLabel: 'HST', taxPct: 13, dueDays: 14, invoiceNotes: '',
       invoiceCounter: 1, invoiceDetail: 'summary' },
@@ -148,6 +148,20 @@ function migrate(d) {
     delete d.settings.mode; delete d.session;
     d.current = { taskId: d.current.startedAt ? d.current.taskId : null, startedAt: d.current.startedAt ?? null };
     d.version = 4;
+  }
+  // Version 5: $35 starting rate, one "Brief and notes" box, project start dates for Recent projects
+  if (d.version < 5) {
+    const oldDefault = !d.settings.rateSet && +d.settings.defaultRate === 50;
+    if (oldDefault) d.settings.defaultRate = 35;
+    d.projects.forEach((p, i) => {
+      if (oldDefault && +p.rate === 50) p.rate = 35;
+      if (p.notes) { p.brief = [p.brief, p.notes].filter(Boolean).join('\n\n'); p.notes = ''; }
+      if (!p.createdAt) {
+        const starts = d.entries.filter((e) => e.projectId === p.id).map((e) => e.start);
+        p.createdAt = starts.length ? Math.min(...starts) : Date.now() - (d.projects.length - i) * 1000;
+      }
+    });
+    d.version = 5;
   }
   return d;
 }
@@ -301,7 +315,6 @@ function commitSession() {
   const ms = elapsed();
   if (t && ms >= 1000) logTime(t, ms, Date.now() - ms);
   data.current.sessionMs = 0;
-  data.current.marks = [];
   if (isRunning()) data.current.startedAt = Date.now();
   return ms;
 }
@@ -319,7 +332,7 @@ function pause() {
   data.current.sessionMs = (data.current.sessionMs || 0) + Date.now() - data.current.startedAt;
   data.current.startedAt = null;
   save(); renderAll();
-  $('#timerHint').textContent = 'Paused. Resume when you\'re back, or press Stop to sort your chunks.';
+  $('#timerHint').textContent = 'Paused. Resume when you\'re back, or press Stop when you\'re done.';
 }
 /** "Start a new task": this task's time stays in the breakdown, and the timer is cleared for the next one. */
 function startNewTask() {
@@ -339,64 +352,63 @@ function switchToTask(id, { start = false } = {}) {
   data.current.taskId = id;
   if ((start || wasRunning) && !isRunning()) play(); else { save(); renderAll(); }
 }
-/* ---- Free flow: Start, "Mark a switch" when you change gears, Stop, then say what each chunk was ---- */
+/* ---- Free flow: Start, "Mark a switch" when you change gears (each switch = a new task timer), Stop ---- */
 const CHUNK_COLORS = ['#7c3aed', '#0ea5e9', '#16a34a', '#f59e0b', '#db2777'];
-const CHUNK_LABELS = ['Sketches', 'First design', 'Revisions', 'Client feedback', 'Final files', 'Admin (meetings & consultations)'];
-/** The stopwatch split at each marked switch, as a list of lengths. */
-function chunkList() {
-  const total = elapsed();
-  const b = [0, ...(data.current.marks || []).filter((m) => m < total), total];
-  const out = [];
-  for (let i = 1; i < b.length; i++) out.push(b[i] - b[i - 1]);
-  return out;
+/** This run (since Start): the chunks already handed to the breakdown, oldest first. */
+const runChunks = () => data.current.run || (data.current.run = []);
+function chunkList() { return [...runChunks().map((c) => c.ms), elapsed()]; }
+/** Everything on the project being timed: its logged and draft time, plus the clock. */
+function projectTotalMs() {
+  const t = currentTask();
+  const pid = t?.projectId || currentProject()?.id;
+  return data.entries.filter((e) => e.projectId === pid).reduce((a, e) => a + e.durationMs, 0) + elapsed();
+}
+function swipe() {
+  const cards = [$('.timer-card'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
+  for (const c of cards) { c.classList.remove('is-swiping'); void c.offsetWidth; c.classList.add('is-swiping'); setTimeout(() => c.classList.remove('is-swiping'), 700); }
 }
 function markSwitch() {
   if (!isRunning()) return;
-  const marks = data.current.marks || (data.current.marks = []);
-  const now = elapsed();
-  if (now - (marks[marks.length - 1] || 0) < 1000) return;
-  marks.push(now);
-  save(); renderAll();
-  $('#timerHint').textContent = `Switch marked. Chunk ${marks.length + 1} started.`;
+  const t = currentTask();
+  const ms = elapsed();
+  if (!t || ms < 1000) return;
+  commitSession(); // this stretch goes to its task in the breakdown; the clock starts again
+  runChunks().push({ taskId: t.id, ms, start: Date.now() - ms });
+  const nt = addTask('Unnamed task', t.projectId);
+  nt.unnamed = true;
+  data.current.taskId = nt.id;
+  save(); renderAll(); swipe();
+  $('#timerHint').textContent = 'Switched! New task started. Give it a name now or later in the breakdown.';
 }
 function stopTimer() {
   if (isRunning()) pause();
   const t = currentTask();
-  const chunks = chunkList();
-  const total = elapsed();
-  if (!t || total < 1000) { data.current.sessionMs = 0; data.current.marks = []; data.current.taskId = null; save(); renderAll(); return; }
-  // a named task with no switches: straight into the breakdown
-  if (t.name && chunks.length < 2) {
-    commitSession(); data.current.taskId = null; save(); renderAll();
-    $('#timerHint').textContent = `${short(total)} on ${t.name} is in your breakdown.`;
-    return;
-  }
-  let end = Date.now();
-  const list = [];
-  for (let i = chunks.length - 1; i >= 0; i--) { list.unshift({ ms: chunks[i], start: end - chunks[i], label: t.name || '' }); end -= chunks[i]; }
-  data.pending = { taskId: t.id, projectId: t.projectId, chunks: list.filter((c) => c.ms >= 1000) };
-  data.current.sessionMs = 0; data.current.marks = []; data.current.taskId = null;
+  const ms = commitSession();
+  data.current.taskId = null; data.current.run = [];
   save(); renderAll();
-  $('#timerHint').textContent = '';
+  $('#timerHint').textContent = ms >= 1000 ? `Stopped. ${short(ms)} on ${partName(t)} is in your breakdown.` : '';
 }
-/** Puts each chunk on its task (made if needed). Skipped or unlabelled chunks go to what you were timing. */
-function saveChunks(skip) {
-  const pd = data.pending;
-  if (!pd) return;
-  const base = task(pd.taskId) || wholeTask();
-  for (const c of pd.chunks) {
-    const name = skip ? '' : String(c.label || '').trim();
-    let target = base;
-    if (name && name.toLowerCase() !== (base.name || '').toLowerCase()) {
-      target = data.tasks.find((x) => !x.archived && !x.done && x.projectId === pd.projectId && x.name.toLowerCase() === name.toLowerCase())
-        || addTask(name, pd.projectId);
+/** "Start over": takes this run's time back out of the breakdown and clears the clock. */
+function resetTimer() {
+  if (!confirm('Are you sure you want to start over? The time from this run will be cleared.')) return;
+  if (isRunning()) pause();
+  for (const c of runChunks()) {
+    let left = c.ms;
+    for (const e of data.entries.filter((x) => x.taskId === c.taskId && x.draft).reverse()) {
+      const take = Math.min(left, e.durationMs);
+      e.durationMs -= take; left -= take;
+      if (left <= 0) break;
     }
-    logTime(target, c.ms, c.start);
   }
-  data.pending = null;
-  sortKey = '';
+  data.entries = data.entries.filter((e) => !(e.draft && e.durationMs < 1000));
+  const t = currentTask();
+  for (const id of [...runChunks().map((c) => c.taskId), t?.id]) {
+    const x = task(id);
+    if (x && x.unnamed && !data.entries.some((e) => e.taskId === x.id)) x.archived = true;
+  }
+  data.current.sessionMs = 0; data.current.taskId = null; data.current.run = [];
   save(); renderAll();
-  $('#timerHint').textContent = skip ? 'Saved as whole-project time in your breakdown.' : 'Saved to your breakdown. Tick and log it when you\'re ready.';
+  $('#timerHint').textContent = 'Cleared. Press Start when you\'re ready.';
 }
 function chunkBarHtml(chunks) {
   const total = chunks.reduce((a, b) => a + b, 0);
@@ -406,55 +418,19 @@ function chunkBarHtml(chunks) {
 }
 function renderChunks() {
   const chunks = chunkList();
-  const show = hasTimer() && !data.pending;
+  const show = hasTimer() || runChunks().length > 0;
   $('#chunkWrap').hidden = !show;
+  $('#resetBtn').hidden = !show;
   if (!show) return;
-  const total = elapsed();
+  const total = chunks.reduce((a, b) => a + b, 0);
   const scaleH = Math.max(1, Math.ceil(total / 3600000));
   $('#chunkBar').innerHTML = chunkBarHtml(chunks);
-  $('#chunkBar').setAttribute('aria-label', `${chunks.length} chunk${chunks.length === 1 ? '' : 's'} so far, ${short(total)} of ${scaleH} hour${scaleH === 1 ? '' : 's'}`);
-  $('#chunkLegend').innerHTML = chunks.map((ms, i) => `<span><i style="background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}" aria-hidden="true"></i>Chunk ${i + 1} · ${short(ms)}</span>`).join('')
-    + `<span class="chunk-scale">of ${scaleH}h</span>`;
+  $('#chunkBar').setAttribute('aria-label', `${chunks.length} task${chunks.length === 1 ? '' : 's'} this run, ${short(total)} of ${scaleH} hour${scaleH === 1 ? '' : 's'}`);
+  $('#projectTotal').textContent = `Whole project so far: ${short(projectTotalMs())}`;
 }
-let sortKey = '';
-function renderSort() {
-  const pd = data.pending;
-  $('#sortPanel').hidden = !pd;
-  $('.working-on').hidden = !!pd;
-  $('#timeDisplay').hidden = !!pd;
-  $('.timer-card > .controls').hidden = !!pd;
-  if (!pd) { sortKey = ''; return; }
-  const key = JSON.stringify(pd.chunks.map((c) => c.label));
-  if (key === sortKey && $('#sortList').children.length) return;
-  sortKey = key;
-  const own = data.tasks.filter((x) => x.name && !x.archived && x.projectId === pd.projectId).map((x) => x.name);
-  const labels = [...new Set([...own, ...CHUNK_LABELS])];
-  $('#sortList').innerHTML = pd.chunks.map((c, i) => `<li class="sort-row">
-      <p class="sort-title"><i style="background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}" aria-hidden="true"></i><strong>Chunk ${i + 1}</strong> · ${short(c.ms)}</p>
-      <div class="sort-chips">${labels.map((l) => `<button type="button" class="chip ${c.label === l ? 'is-on' : ''}" aria-pressed="${c.label === l}" data-chunk="${i}" data-label="${esc(l)}">${esc(l)}</button>`).join('')}</div>
-      <label class="visually-hidden" for="chunkName${i}">Name chunk ${i + 1}</label>
-      <input id="chunkName${i}" class="task-box sort-input" data-chunk-input="${i}" value="${esc(c.label)}" placeholder="Or type your own" maxlength="120" autocomplete="off">
-    </li>`).join('');
-}
-$('#sortList').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-chunk]');
-  if (!b || !data.pending) return;
-  const c = data.pending.chunks[+b.dataset.chunk];
-  c.label = c.label === b.dataset.label ? '' : b.dataset.label;
-  save(); renderSort();
-});
-$('#sortList').addEventListener('input', (ev) => {
-  const i = ev.target.dataset.chunkInput;
-  if (i === undefined || !data.pending) return;
-  data.pending.chunks[+i].label = ev.target.value;
-  sortKey = JSON.stringify(data.pending.chunks.map((c) => c.label)); // keep typing without a redraw
-  $$(`[data-chunk="${i}"]`).forEach((b) => { const on = b.dataset.label === ev.target.value; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
-  save();
-});
-$('#sortSave').addEventListener('click', () => saveChunks(false));
-$('#sortSkip').addEventListener('click', () => saveChunks(true));
 $('#markBtn').addEventListener('click', markSwitch);
 $('#stopBtn').addEventListener('click', stopTimer);
+$('#resetBtn').addEventListener('click', resetTimer);
 
 /** Starts timing a task by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
 function timePart(name) {
@@ -501,15 +477,14 @@ function renderTimerControls() {
   const running = isRunning();
   const p = currentProject();
   const input = $('#taskInput');
-  if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Sketches';
+  if (document.activeElement !== input) input.value = t && t.name && !t.unnamed ? t.name : '';
+  input.placeholder = t?.unnamed ? 'Unnamed task: what is it?' : t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Sketches';
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
   $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
   $('#markBtn').hidden = !running;
   $('#stopBtn').hidden = !hasTimer();
-  renderSort();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
@@ -540,6 +515,7 @@ $('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev
 /** Renaming a task renames its unbilled time too, so the invoice matches. */
 function renameTask(t, name) {
   t.name = name;
+  if (name !== 'Unnamed task') t.unnamed = false;
   data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) e.task = name; });
 }
 /** Typed a new time on a branch: its draft time becomes exactly that. */
@@ -562,10 +538,10 @@ function branchHtml(t, isMain) {
   const on = t.id === data.current.taskId;
   const live = on && isRunning();
   const refs = (t.refs?.length || 0) + (t.links?.length || 0);
-  return `<li class="todo ${isMain ? 'todo-parent' : 'todo-sub'} ${on ? 'is-current' : ''}">
+  return `<li class="todo ${isMain ? 'todo-parent' : 'todo-sub'} ${on ? 'is-current' : ''} ${t.unnamed ? 'is-unnamed' : ''}">
     <input type="checkbox" class="todo-check" data-tick="${t.id}" ${ticked.has(t.id) ? 'checked' : ''} aria-label="Select ${esc(partName(t))} to log" title="Select to log">
     <span class="todo-main">
-      <span class="todo-name">${esc(partName(t))}</span>
+      ${t.unnamed ? `<button type="button" class="todo-name todo-rename" data-edit-task="${t.id}" aria-label="Name this task">Unnamed task <span class="todo-needs">· needs a name</span></button>` : `<span class="todo-name">${esc(partName(t))}</span>`}
       <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
       ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}" aria-label="Attachments for ${esc(t.name)}: ${refs}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>`}
     </span>
@@ -691,7 +667,6 @@ $('#removeTaskBtn').addEventListener('click', () => {
   if (data.current.taskId === t.id) data.current.taskId = null;
   $('#taskDialog').close(); save(); renderAll();
 });
-$('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); renderAll(); openTaskDialog(t.id); });
 
 /* ---------- 3b. REFERENCE SCREENSHOTS ----------
    Pictures are big, so they're kept in the browser's file storage (IndexedDB), not with the rest of your data.
@@ -1001,7 +976,7 @@ function currentProject() {
 }
 function newProjectFor(c, name = 'Main project') {
   const p = { id: uid(), name, client: c.name, billing: 'hourly', rate: +data.settings.defaultRate || 0, flatFee: 0, rounds: 2,
-    archived: false, brief: '', links: [], notes: '' };
+    archived: false, brief: '', links: [], notes: '', due: '', createdAt: Date.now() };
   data.projects.push(p);
   return p;
 }
@@ -1116,7 +1091,7 @@ function renderBars() {
   }
   if (p && (builtProjectId !== p.id)) {
     builtProjectId = p.id;
-    ['name', 'brief', 'notes'].forEach((k) => { $(`#projectInfo [data-pfield=${k}]`).value = p[k] || ''; });
+    ['name', 'brief', 'due'].forEach((k) => { $(`#projectInfo [data-pfield=${k}]`).value = p[k] || ''; });
     $('#projectLinks').innerHTML = (p.links?.length ? p.links : [{ label: '', url: '' }]).map(linkRowHtml).join('');
   }
 }
@@ -1197,7 +1172,61 @@ $('#projectInfo').addEventListener('click', (ev) => {
 
 /* --- Clients tab: an archive of everyone you've worked with --- */
 const openCards = new Set(); // client cards that are opened up to show their projects
+const projSortNewest = () => data.settings.projSort !== 'old';
+function sortProjects(list) {
+  const dir = projSortNewest() ? -1 : 1;
+  return [...list].sort((a, b) => dir * ((a.createdAt || 0) - (b.createdAt || 0)));
+}
+function sortToggleHtml() {
+  return `<button type="button" class="btn-small" data-proj-sort aria-label="Sort projects: ${projSortNewest() ? 'newest first' : 'oldest first'}. Press to flip.">${projSortNewest() ? 'Newest first ↓' : 'Oldest first ↑'}</button>`;
+}
+function dueText(p) {
+  if (!p.due) return '';
+  const d = new Date(p.due + 'T00:00');
+  return isNaN(d) ? '' : 'Due ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function projectCardHtml(p, { withClient = true, canWork = true } = {}) {
+  const es = data.entries.filter((e) => e.projectId === p.id);
+  const ms = es.reduce((a, e) => a + e.durationMs, 0);
+  const ready = es.filter((e) => !e.draft && !e.billed).reduce((a, e) => a + e.durationMs, 0);
+  const last = es.reduce((m, e) => Math.max(m, e.start), 0);
+  return `<li class="project-card ${p.archived ? 'is-finished' : ''}">
+    <span class="project-card-name">${esc(p.name)}${p.archived ? ' <span class="entry-meta">· finished</span>' : ''}</span>
+    <span class="entry-meta">${[withClient ? esc(p.client) : '', 'Started ' + prettyDate(p.createdAt || Date.now()), esc(dueText(p))].filter(Boolean).join(' · ')}</span>
+    <span class="entry-meta">${esc(billingText(p))}</span>
+    <span class="entry-meta">${short(ms)} tracked${ready ? ` · ${short(ready)} ready to invoice` : ''}${last ? ' · last worked ' + prettyDate(last) : ''}</span>
+    ${p.brief ? `<p class="brief project-card-brief">${esc(p.brief)}</p>` : ''}
+    <span class="card-actions">
+      ${canWork && !p.archived ? `<button class="btn-small btn-primary-small" data-work-project="${p.id}">Start working</button>` : ''}
+      <button class="btn-link" data-edit-project="${p.id}">Edit</button>
+    </span>
+  </li>`;
+}
+function renderProjectCards() {
+  const list = sortProjects(data.projects.filter((p) => !p.archived)).concat(sortProjects(data.projects.filter((p) => p.archived)));
+  $('#projectsGrid').innerHTML = list.map((p) => projectCardHtml(p)).join('') || '<li class="hint">No projects yet. Pick a client on the Timer page and add one.</li>';
+  $$('#view-projects [data-proj-sort]').forEach((b) => { b.outerHTML = sortToggleHtml(); });
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-proj-sort]')) {
+    data.settings.projSort = projSortNewest() ? 'old' : 'new';
+    save(); renderProjectCards(); renderClients();
+    return;
+  }
+  const wp = ev.target.closest('[data-work-project]');
+  if (wp) {
+    const p = project(wp.dataset.workProject);
+    data.settings.clientId = clientByName(p.client)?.id || null;
+    pickProject(p.id); showView('timer');
+  }
+});
 function clientProjectsHtml(x) {
+  const ps = clientProjects(x);
+  if (!ps.length) return '<p class="hint">No projects yet.</p>';
+  return `<div class="card-projects-head"><span class="box-title">Projects</span>${sortToggleHtml()}</div>
+    <ul class="project-cards">${sortProjects(ps).map((p) => projectCardHtml(p, { withClient: false, canWork: !x.archived })).join('')}</ul>`;
+}
+function oldClientProjectsHtml(x) {
   const projects = clientProjects(x).sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name));
   if (!projects.length) return '<p class="hint">No projects yet.</p>';
   return `<ul class="card-projects">${projects.map((p) => {
@@ -1265,12 +1294,7 @@ $('#view-clients').addEventListener('click', (ev) => {
     if (openCards.has(id)) openCards.delete(id); else openCards.add(id);
     renderClients(); $(`[data-toggle-card="${id}"]`)?.focus(); return;
   }
-  const wp = ev.target.closest('[data-work-project]');
-  if (wp) {
-    const p = project(wp.dataset.workProject);
-    data.settings.clientId = clientByName(p.client)?.id || null;
-    pickProject(p.id); showView('timer'); return;
-  }
+  if (ev.target.closest('[data-work-project], [data-proj-sort]')) return;
   const o = ev.target.closest('[data-open-client]');
   if (o) { pickClient(o.dataset.openClient); showView('timer'); return; }
   const a = ev.target.closest('[data-archive-client]');
@@ -1329,7 +1353,7 @@ $('#projectForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
   let p = project(editingProjectId);
-  if (!p) { p = { id: uid(), archived: false, brief: '', links: [], notes: '' }; data.projects.push(p); }
+  if (!p) { p = { id: uid(), archived: false, brief: '', links: [], notes: '', due: '', createdAt: Date.now() }; data.projects.push(p); }
   Object.assign(p, {
     name: f.name.value.trim(), client: (ensureClient(f.client.value) || { name: f.client.value.trim() }).name,
     billing: f.billing.value, rate: +f.rate.value || 0, flatFee: +f.flatFee.value || 0, rounds: f.rounds.value === '' ? 2 : +f.rounds.value,
@@ -1769,13 +1793,18 @@ function renderMini() {
   $('[data-mini=mark]', d).hidden = !running;
   $('[data-mini=stop]', d).hidden = !hasTimer();
   const chunks = chunkList();
-  $('[data-mini=bar]', d).hidden = !hasTimer();
+  $('[data-mini=bar]', d).hidden = !hasTimer() && !runChunks().length;
   $('[data-mini=bar]', d).innerHTML = chunkBarHtml(chunks);
-  $('[data-mini=note]', d).textContent = data.pending ? 'Stopped. Say what each chunk was in the main window.'
-    : hasTimer() ? `Chunk ${chunks.length} · ${short(chunks[chunks.length - 1] || 0)}` : 'Press ▶ to start. Mark a switch when you change gears.';
+  $('[data-mini=note]', d).textContent = hasTimer() || runChunks().length ? `Whole project so far: ${short(projectTotalMs())}` : 'Press ▶ to start. Mark a switch when you change gears.';
 }
 
 /* ---------- 9. START-UP ---------- */
+
+if (data.pending) { // from the short-lived "label each chunk" version
+  const base = task(data.pending.taskId);
+  if (base) for (const c of data.pending.chunks || []) logTime(base, c.ms, c.start);
+  delete data.pending; save();
+}
 
 function showView(name) {
   // leaving the invoice builder after saving an invoice: the next visit starts a fresh one
@@ -1811,6 +1840,7 @@ function renderAll() {
   renderEntries();
   renderProjects();
   renderClients();
+  renderProjectCards();
   if ($('#view-invoice').classList.contains('is-active')) renderInvoice();
   renderSettings();
   renderRateHelper();
