@@ -480,3 +480,13 @@ li.client-card:hover { outline: none; }
 .todo-refs { font-size: 0.75rem; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .ref-viewer { max-width: min(92vw, 1100px); }
 .ref-viewer img { max-width: 100%; max-height: 72vh; display: block; margin: 0 auto 10px; border-radius: 8px; }
+
+.ref-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ref-links:empty { display: none; }
+.ref-link { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 0.85rem; max-width: 100%; }
+.ref-link a { color: var(--accent); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-link a:hover { text-decoration: underline; }
+.ref-link-x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 0.75rem; padding: 2px 6px; }
+.entry-refs .ref-link { padding-right: 10px; align-self: center; }
+.ref-link-form { display: flex; gap: 6px; margin-top: 8px; }
+.ref-link-form input { flex: 1; min-width: 0; }

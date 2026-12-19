@@ -117,6 +117,12 @@
             <input type="file" id="refInput" accept="image/*" multiple class="visually-hidden"></label>
         </div>
         <div id="refList" class="ref-list"></div>
+        <div id="refLinks" class="ref-links"></div>
+        <form id="refLinkForm" class="ref-link-form">
+          <label class="visually-hidden" for="refLinkInput">Link (optional)</label>
+          <input id="refLinkInput" type="text" maxlength="500" placeholder="Link (optional): Figma, Drive, a live page…" autocomplete="off">
+          <button type="submit" class="btn-small">Add link</button>
+        </form>
         <p id="refEmpty" class="hint">Add a screenshot of what you're working on, paste one (Ctrl+V or ⌘V) or drop an image here.</p>
       </div>
     </section>

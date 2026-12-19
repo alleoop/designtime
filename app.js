@@ -289,7 +289,7 @@ function logTask(id, { render = true } = {}) {
   const ms = t.draftMs || 0;
   if (ms > 0) {
     data.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
-      start: t.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false, refs: [...(t.refs || [])] });
+      start: t.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false, refs: [...(t.refs || [])], links: [...(t.links || [])] });
   }
   t.done = true; t.draftMs = 0; t.firstStart = null;
   if (data.current.taskId === t.id) data.current.taskId = null;
@@ -368,7 +368,7 @@ function todoHtml(t) {
     <button class="todo-main" data-select="${t.id}" aria-label="Make ${esc(t.name)} the active task">
       <span class="todo-name">${esc(t.name)}</span>
     </button>
-    ${t.refs?.length ? `<span class="todo-refs">${t.refs.length} ref${t.refs.length === 1 ? '' : 's'}</span>` : ''}
+    ${(t.refs?.length || 0) + (t.links?.length || 0) ? `<span class="todo-refs">${(t.refs?.length || 0) + (t.links?.length || 0)} ref${(t.refs?.length || 0) + (t.links?.length || 0) === 1 ? '' : 's'}</span>` : ''}
     <span class="todo-time" data-todo-time="${t.id}">${short(taskMs(t))}</span>
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(t.name)}">${live ? '❚❚' : '▶'}</button>
     <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
@@ -582,11 +582,21 @@ function refThumbsHtml(ids, owner, label) {
   return ids.map((id, i) => `<button type="button" class="ref-thumb" data-ref-open="${id}" data-ref-owner="${owner}"
     aria-label="Open reference ${i + 1} for ${esc(label)}"><img data-ref-img="${id}" alt=""></button>`).join('');
 }
+/** Links: a web address with an optional name. Shown as the site name if there's no name. */
+function refLinksHtml(links, owner) {
+  return links.map((l, i) => {
+    const href = safeUrl(l.url);
+    if (!href) return '';
+    const text = l.label || new URL(href).hostname.replace(/^www\./, '');
+    return `<span class="ref-link"><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>${owner ? `<button type="button" class="ref-link-x" data-link-remove="${i}" aria-label="Remove link ${esc(text)}">✕</button>` : ''}</span>`;
+  }).join('');
+}
 function renderRefs() {
   const t = currentTask();
   const ids = t?.refs || [];
   $('#refList').innerHTML = refThumbsHtml(ids, `task:${t?.id || ''}`, t?.name || 'this task');
-  $('#refEmpty').hidden = ids.length > 0;
+  $('#refLinks').innerHTML = refLinksHtml(t?.links || [], true);
+  $('#refEmpty').hidden = ids.length > 0 || (t?.links || []).length > 0;
   hydrateRefs($('#refList'));
 }
 $('#refInput').addEventListener('change', async (ev) => { await addRefs(ev.target.files); ev.target.value = ''; });
@@ -597,6 +607,24 @@ document.addEventListener('paste', (ev) => {
   if (!files.length) return;
   ev.preventDefault();
   addRefs(files);
+});
+$('#refLinkForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = $('#refLinkInput');
+  const href = /^\S+\.\S+$/.test(input.value.trim()) ? safeUrl(input.value) : '';
+  if (!href) { input.setCustomValidity('Paste a web link, like figma.com/file/…'); input.reportValidity(); return; }
+  const t = ensureTask();
+  t.links = [...(t.links || []), { url: input.value.trim(), label: '' }];
+  input.value = '';
+  save(); renderAll();
+});
+$('#refLinkInput').addEventListener('input', (ev) => ev.target.setCustomValidity(''));
+$('#refLinks').addEventListener('click', (ev) => {
+  const x = ev.target.closest('[data-link-remove]');
+  const t = currentTask();
+  if (!x || !t || !confirm('Remove this link?')) return;
+  t.links.splice(+x.dataset.linkRemove, 1);
+  save(); renderAll();
 });
 const refsBox = $('#refsBox');
 refsBox.addEventListener('dragover', (ev) => { ev.preventDefault(); refsBox.classList.add('is-drop'); });
@@ -647,7 +675,7 @@ function renderEntries() {
         <span class="bill-track" aria-hidden="true"><span class="bill-knob"></span></span>
         <span class="bill-text" aria-hidden="true">${e.billed ? 'Billed' : 'Unbilled'}</span>
       </button>
-      ${e.refs?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs, `entry:${e.id}`, e.task)}</div>` : ''}
+      ${e.refs?.length || e.links?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs || [], `entry:${e.id}`, e.task)}${refLinksHtml(e.links || [], false)}</div>` : ''}
     </li>`;
   }).join('');
   hydrateRefs($('#entriesList'));
