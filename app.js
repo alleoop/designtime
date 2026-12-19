@@ -987,6 +987,11 @@ function renderBars() {
   $('#projectBox').classList.toggle('is-disabled', noClient);
   if (noClient) ps.innerHTML = '<option value="">Choose a client first</option>';
   $('#projectInfo').hidden = !(projectOpen && p);
+  // Nothing below Details works until a client and a project are chosen
+  const locked = !p && !hasTimer();
+  $('#lockHint').hidden = !locked;
+  $('#lockHint').textContent = noClient ? '👆 Add a client and a project to start timing.' : '👆 Add a project for this client to start timing.';
+  for (const el of [$('.timer-card'), $('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
   const links = (p?.links || []).filter((l) => safeUrl(l.url));

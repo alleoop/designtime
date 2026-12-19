@@ -577,3 +577,7 @@ li.client-card:hover { outline: none; }
 @keyframes rainbow-slide { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .rainbow-btn { animation: none; } }
 .scribble { font-family: "Caveat", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size: 1.25rem; color: var(--muted); transform: rotate(-3deg); line-height: 1.1; }
+
+/* Greyed out until a client and project are chosen */
+.is-locked { opacity: 0.4; filter: grayscale(1); pointer-events: none; user-select: none; }
+.lock-hint { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-small); background: var(--accent-soft); font-weight: 600; }
