@@ -514,3 +514,17 @@ li.client-card:hover { outline: none; }
 .tax-fields { margin-top: 10px; }
 .mini-row, .todo, .entry, .card-project { --task-color: var(--line); }
 .todo-main .todo-extra, .todo-main .todo-live { display: inline-block; width: fit-content; }
+
+/* ---------- Walkthrough fixes (Dec 19, 2 AM) ---------- */
+.save-row { display: flex; justify-content: flex-end; margin-top: 4px; }
+.todo-parent { background: var(--surface); border: 1.5px solid var(--line); border-left: 4px solid var(--accent); }
+.todo-parent .todo-name { font-size: 1.02rem; }
+.todo-sub { margin-left: 26px; position: relative; }
+.todo-sub::before { content: ""; position: absolute; left: -16px; top: -6px; bottom: 50%; width: 12px; border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); border-bottom-left-radius: 6px; }
+.tag-box { margin-top: 12px; padding: 12px; border-radius: var(--radius-small); background: var(--accent-soft); text-align: center; }
+.tag-q { margin: 0 0 6px; font-weight: 600; }
+.tag-box .part-suggest { justify-content: center; }
+.refs-wrap { margin-top: 14px; }
+.refs-wrap > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+.refs-wrap[open] > summary { margin-bottom: 8px; }
+.controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }

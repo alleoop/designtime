@@ -240,21 +240,23 @@ function projectOptions(selectedId, includeArchived = false, compact = false) {
 
 const isRunning = () => data.current.startedAt !== null;
 const currentTask = () => task(data.current.taskId);
-const partName = (t) => (t && t.name) || 'Whole project';
-/** Unbilled time already in the time log for a part. */
-const loggedMs = (t) => data.entries.filter((e) => e.taskId === t.id && !e.billed).reduce((s, e) => s + e.durationMs, 0);
-/** Time on a part that isn't billed yet (logged + the stretch running now). */
+const partName = (t) => (t && t.name) || 'General work';
+/* Time you've timed but not logged yet is a "draft" row (entry.draft = true). It shows on the part, not in Time logged.
+   "Log it" (or ticking a part) moves it into Time logged, ready for the invoice. */
+const draftMs = (t) => data.entries.filter((e) => e.taskId === t.id && e.draft).reduce((s, e) => s + e.durationMs, 0);
+/** Time on a part that isn't logged yet (paused drafts + the stretch running now). */
 function taskMs(t) {
   if (!t) return 0;
-  return loggedMs(t) + (t.id === data.current.taskId && isRunning() ? Date.now() - data.current.startedAt : 0);
+  return draftMs(t) + (t.id === data.current.taskId && isRunning() ? Date.now() - data.current.startedAt : 0);
 }
+const loggedEntries = () => data.entries.filter((e) => !e.draft);
 const elapsed = () => taskMs(currentTask());
 const hasTimer = () => elapsed() > 0;
 
-/** The parts for the project on screen (the "whole project" timer isn't listed unless it has time). */
+/** The parts for the project on screen. */
 const projectTasks = () => openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null));
-const listedParts = () => projectTasks().filter((t) => t.name || taskMs(t) > 0 || t.id === data.current.taskId && isRunning())
-  .sort((a, b) => !!a.name - !!b.name); // "Whole project" first, then parts in the order you added them
+const namedParts = () => projectTasks().filter((t) => t.name);
+const listedParts = namedParts;
 const clientTasks = projectTasks; // the mini window shows the same list
 
 /** Adds a part (newest at the bottom, in the order you work). An empty name = the whole project. */
@@ -277,19 +279,55 @@ function ensureTask() {
   return name ? addTask(name) : wholeTask();
 }
 
-/** Puts time into the time log: added to today's row for the same part, or a new row. */
+/** Saves timed minutes as a draft on the part: added to today's draft for that part, or a new one. */
 function logTime(t, ms, start = Date.now() - ms) {
   if (!t || ms < 1000) return;
   const day = new Date(start); day.setHours(0, 0, 0, 0);
-  const e = data.entries.find((x) => x.taskId === t.id && !x.billed && new Date(x.start).setHours(0, 0, 0, 0) === day.getTime());
+  const e = data.entries.find((x) => x.taskId === t.id && x.draft && new Date(x.start).setHours(0, 0, 0, 0) === day.getTime());
   if (e) {
     e.durationMs += ms;
     e.refs = [...new Set([...(e.refs || []), ...(t.refs || [])])];
     e.links = [...(t.links || [])];
   } else {
     data.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, extra: !!t.extra,
-      start, durationMs: ms, notes: '', billed: false, refs: [...(t.refs || [])], links: [...(t.links || [])] });
+      start, durationMs: ms, notes: '', billed: false, draft: true, refs: [...(t.refs || [])], links: [...(t.links || [])] });
   }
+}
+
+/** "Log it": moves a part's timed minutes into Time logged. Returns the rows it logged. */
+function logTask(id) {
+  const t = task(id);
+  if (!t) return [];
+  if (t.id === data.current.taskId && isRunning()) {
+    logTime(t, Date.now() - data.current.startedAt, data.current.startedAt);
+    data.current.startedAt = null;
+  }
+  const rows = data.entries.filter((e) => e.taskId === t.id && e.draft);
+  rows.forEach((e) => { e.draft = false; });
+  return rows;
+}
+let tagging = []; // rows just logged as "General work", waiting for a quick tag
+function logCurrent() {
+  const t = currentTask();
+  if (!t) return;
+  const rows = logTask(t.id);
+  const ms = rows.reduce((a, e) => a + e.durationMs, 0);
+  if (t.name) { t.done = true; data.current.taskId = null; tagging = []; }
+  else tagging = rows.map((e) => e.id);
+  $('#tagSaved').textContent = ms ? `${short(ms)} saved to Time logged.` : '';
+  save(); renderAll();
+  if (t.name) $('#timerHint').textContent = ms ? `${short(ms)} of ${t.name} saved to Time logged.` : '';
+}
+/** Tag time you just logged as General work with what you actually did. */
+function tagLogged(name) {
+  const p = project(data.entries.find((e) => e.id === tagging[0])?.projectId);
+  if (!p) return;
+  let t = data.tasks.find((x) => x.projectId === p.id && x.name.toLowerCase() === name.toLowerCase() && !x.archived);
+  if (!t) { t = { id: uid(), name, projectId: p.id, extra: false, done: true, archived: false, createdAt: Date.now() }; data.tasks.push(t); }
+  data.entries.forEach((e) => { if (tagging.includes(e.id)) { e.task = t.name; e.taskId = t.id; } });
+  tagging = [];
+  save(); renderAll();
+  $('#timerHint').textContent = `Tagged as ${t.name}.`;
 }
 
 function play() {
@@ -298,7 +336,7 @@ function play() {
   const t = ensureTask();
   data.current.taskId = t.id;
   data.current.startedAt = Date.now();
-  $('#awayMsg').textContent = '';
+  $('#awayMsg').textContent = ''; tagging = [];
   save(); renderAll();
 }
 function pause() {
@@ -306,6 +344,7 @@ function pause() {
   logTime(currentTask(), Date.now() - data.current.startedAt, data.current.startedAt);
   data.current.startedAt = null;
   save(); renderAll();
+  $('#timerHint').textContent = 'Paused. Press "Log it" when you\'re done, or Resume to keep going.';
 }
 /** Switch parts in one go: the time so far is saved, and the new part starts if the timer was running. */
 function switchToTask(id, { start = false } = {}) {
@@ -323,7 +362,7 @@ function timePart(name) {
 function finishTask(id) {
   const t = task(id);
   if (!t) return;
-  if (t.id === data.current.taskId && isRunning()) pause();
+  logTask(t.id);
   t.done = true;
   if (data.current.taskId === t.id) data.current.taskId = null;
   save(); renderAll();
@@ -385,9 +424,11 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   const cp = currentProject();
-  $('#timerHint').textContent = running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).`
-    : running ? 'Taking a quick break? Leave it running and use "I stepped away" after.' : '';
-  $('#awayBtn').hidden = !t;
+  if (running) $('#timerHint').textContent = tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : 'Taking a quick break? Leave it running and use "I stepped away" after.';
+  $('#logBtn').hidden = !hasTimer();
+  $('#taskInput').placeholder = 'Type what you\'re working on';
+  $('#awayBtn').hidden = !hasTimer();
+  renderTagBox();
   $('#rateNudge').hidden = !!data.settings.rateSet;
   renderRefs();
   renderTimer();
@@ -405,14 +446,26 @@ function renameTask(t, name) {
   data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) e.task = name; });
 }
 
+$('#logBtn').addEventListener('click', logCurrent);
+function renderTagBox() {
+  tagging = tagging.filter((id) => data.entries.some((e) => e.id === id && !e.task));
+  $('#tagBox').hidden = !tagging.length;
+  if (!tagging.length) return;
+  const p = project(data.entries.find((e) => e.id === tagging[0]).projectId);
+  const names = [...new Set([...data.tasks.filter((x) => x.projectId === p?.id && x.name && !x.archived).map((x) => x.name), ...SUGGESTED_PARTS])];
+  $('#tagChips').innerHTML = names.map((n) => `<button type="button" class="chip" data-tag="${esc(n)}">${esc(n)}</button>`).join('');
+}
+$('#tagChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tag]'); if (b) tagLogged(b.dataset.tag); });
+$('#tagSkip').addEventListener('click', () => { tagging = []; renderTagBox(); });
+
 /* --- Parts list --- */
 const SUGGESTED_PARTS = ['Sketches', 'First design', 'Revisions', 'Final files', 'Calls & emails'];
 function todoHtml(t) {
   const on = t.id === data.current.taskId;
   const live = on && isRunning();
   const refs = (t.refs?.length || 0) + (t.links?.length || 0);
-  return `<li class="todo ${on ? 'is-current' : ''}">
-    ${t.name ? `<input type="checkbox" class="todo-check" data-log="${t.id}" aria-label="Mark ${esc(t.name)} as finished" title="Finished">` : '<span></span>'}
+  return `<li class="todo todo-sub ${on ? 'is-current' : ''}">
+    <input type="checkbox" class="todo-check" data-log="${t.id}" aria-label="Done: log ${esc(t.name)} to Time logged" title="Done: log it">
     <button class="todo-main" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Time'} ${esc(partName(t))}">
       <span class="todo-name">${esc(partName(t))}</span>
       ${live ? '<span class="todo-live">Timing</span>' : ''}
@@ -424,9 +477,25 @@ function todoHtml(t) {
     <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(partName(t))}">Edit</button>
   </li>`;
 }
+/** The project itself sits on top; parts sit under it like subtasks. */
+function parentHtml() {
+  const p = currentProject();
+  if (!p) return '';
+  const t = projectTasks().find((x) => !x.name);
+  const on = t && t.id === data.current.taskId;
+  const live = on && isRunning();
+  return `<li class="todo todo-parent ${on ? 'is-current' : ''}">
+    <button class="todo-main" data-play-general aria-label="${live ? 'Pause' : 'Time'} general work on ${esc(p.name)}">
+      <span class="todo-name">${esc(p.name)}</span>
+      <span class="todo-meta">General work, not in a part${live ? ' · <span class="todo-live">Timing</span>' : ''}</span>
+    </button>
+    <span class="todo-time" ${t ? `data-todo-time="${t.id}"` : ''}>${short(taskMs(t))}</span>
+    <button class="todo-play ${live ? 'is-live' : ''}" data-play-general aria-label="${live ? 'Pause' : 'Start timing'} general work">${live ? '❚❚' : '▶'}</button>
+  </li>`;
+}
 function renderTodos() {
   const open = listedParts();
-  $('#todoList').innerHTML = open.map(todoHtml).join('');
+  $('#todoList').innerHTML = parentHtml() + open.map(todoHtml).join('');
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
   const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));
   $('#partSuggest').innerHTML = sugg.map((n) => `<button type="button" class="chip" data-suggest="${esc(n)}">+ ${esc(n)}</button>`).join('');
@@ -447,6 +516,11 @@ $('#newTaskForm').addEventListener('submit', (ev) => {
   save(); renderAll(); input.focus();
 });
 $('#todoArea').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-play-general]')) {
+    const g = wholeTask();
+    if (g.id === data.current.taskId && isRunning()) pause(); else switchToTask(g.id, { start: true });
+    return;
+  }
   const playBtn = ev.target.closest('[data-play]');
   if (playBtn) {
     if (playBtn.dataset.play === data.current.taskId && isRunning()) pause();
@@ -646,14 +720,14 @@ $('#refRemoveBtn').addEventListener('click', () => {
 
 function renderEntries() {
   const cp = currentProject();
-  const list = data.entries.filter((e) => e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
+  const list = loggedEntries().filter((e) => e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
   const total = list.reduce((s, e) => s + e.durationMs, 0);
   const unbilled = list.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
   $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not billed yet${unbilled && cp ? ' · ' + money(hours(unbilled) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}` : '';
   $('#entriesEmpty').hidden = list.length > 0;
   $('#invoiceCta').hidden = !unbilled;
   $('#entriesList').innerHTML = list.map((e) => {
-    const name = e.task || 'Whole project';
+    const name = e.task || 'General work';
     return `<li class="entry" data-id="${e.id}">
       <button class="entry-main" data-edit="${e.id}" aria-label="Edit ${esc(name)}, ${short(e.durationMs)}">
         <span class="entry-task">${esc(name)}${e.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
@@ -765,7 +839,7 @@ function safeUrl(u) {
 }
 
 function clientProjects(c) { return data.projects.filter((p) => p.client === c.name); }
-function clientEntries(c) { const ids = new Set(clientProjects(c).map((p) => p.id)); return data.entries.filter((e) => ids.has(e.projectId)); }
+function clientEntries(c) { const ids = new Set(clientProjects(c).map((p) => p.id)); return loggedEntries().filter((e) => ids.has(e.projectId)); }
 
 
 function currentClient() {
@@ -858,15 +932,16 @@ function renderBars() {
   if (document.activeElement !== cs) {
     cs.innerHTML = data.clients.filter((x) => !x.archived).sort((a, b) => a.name.localeCompare(b.name))
       .map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('') + '<option value="__new">+ New client…</option>';
-    cs.value = c ? c.id : '__new';
+    if (!c) cs.insertAdjacentHTML('afterbegin', '<option value="" disabled>Pick or add a client</option>');
+    cs.value = c ? c.id : '';
   }
   $('#clientInfo').hidden = !(clientOpen && c);
   setArrow($('#clientToggle'), clientOpen && !!c, 'client profile');
   $('#clientToggle').hidden = !c;
-  $('#clientSummary').textContent = c && !clientOpen ? [c.contactName, c.email].filter(Boolean).join(' · ') : '';
+  $('#clientSummary').textContent = c && !clientOpen ? [c.contactName, c.email, c.phone].filter(Boolean).join(' · ') : (!c ? 'Add your first client to start.' : '');
   if (c && (builtClientId !== c.id)) {
     builtClientId = c.id;
-    ['name', 'contactName', 'email'].forEach((k) => { $(`#clientInfo [data-cfield=${k}]`).value = c[k] || ''; });
+    ['name', 'contactName', 'email', 'phone', 'notes'].forEach((k) => { $(`#clientInfo [data-cfield=${k}]`).value = c[k] || ''; });
     $('#cNameMsg').textContent = '';
   }
   // project menu
@@ -898,6 +973,14 @@ $('#clientSelect').addEventListener('change', (ev) => (ev.target.value === '__ne
 $('#projectSelect').addEventListener('change', (ev) => {
   if (ev.target.value === '__new') return void newProject();
   if (ev.target.value) pickProject(ev.target.value);
+});
+document.addEventListener('click', (ev) => {
+  const f = ev.target.closest('[data-fold]');
+  if (!f) return;
+  if (f.dataset.fold === 'client') clientOpen = false; else projectOpen = false;
+  builtClientId = null; builtProjectId = null;
+  renderAll();
+  (f.dataset.fold === 'client' ? $('#clientToggle') : $('#projectToggle')).focus();
 });
 $('#clientToggle').addEventListener('click', () => { clientOpen = !clientOpen; renderBars(); });
 $('#projectToggle').addEventListener('click', () => { projectOpen = !projectOpen; renderBars(); });
@@ -966,7 +1049,7 @@ function clientProjectsHtml(x) {
   const projects = clientProjects(x).sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name));
   if (!projects.length) return '<p class="hint">No projects yet.</p>';
   return `<ul class="card-projects">${projects.map((p) => {
-    const es = data.entries.filter((e) => e.projectId === p.id);
+    const es = loggedEntries().filter((e) => e.projectId === p.id);
     const ms = es.reduce((s, e) => s + e.durationMs, 0);
     const unbilled = es.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
     const links = (p.links || []).filter((l) => safeUrl(l.url));
@@ -1122,7 +1205,7 @@ function invoiceEntries() {
   const to = $('#invTo').value ? fromDateInput($('#invTo').value).setHours(23, 59, 59, 999) : Infinity;
   return data.entries.filter((e) => {
     const p = project(e.projectId);
-    return p && p.client === client && e.start >= from && e.start <= to && !e.billed;
+    return p && p.client === client && e.start >= from && e.start <= to && !e.billed && !e.draft;
   });
 }
 
@@ -1462,9 +1545,9 @@ $('#importInput').addEventListener('change', async (ev) => {
 $('#exportCsvBtn').addEventListener('click', () => {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [['Date', 'Client', 'Project', 'Part', 'Hours', 'Rate', 'Extra work', 'Billed', 'Notes'].join(',')];
-  for (const e of data.entries) {
+  for (const e of loggedEntries()) {
     const p = project(e.projectId);
-    lines.push([dateInputValue(e.start), p?.client, p?.name, e.task || 'Whole project', hours(e.durationMs).toFixed(2), rateOf(p), e.extra ? 'yes' : 'no', e.billed ? 'yes' : 'no', e.notes].map(q).join(','));
+    lines.push([dateInputValue(e.start), p?.client, p?.name, e.task || 'General work', hours(e.durationMs).toFixed(2), rateOf(p), e.extra ? 'yes' : 'no', e.billed ? 'yes' : 'no', e.notes].map(q).join(','));
   }
   download(`designtime-time-${dateInputValue(Date.now())}.csv`, lines.join('\n'), 'text/csv');
 });
@@ -1534,7 +1617,8 @@ function renderMini() {
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
-  const list = listedParts().filter((x) => x.name || x.id === data.current.taskId);
+  const general = projectTasks().find((x) => !x.name);
+  const list = [...(general && (taskMs(general) > 0 || general.id === data.current.taskId) ? [general] : []), ...listedParts()];
   $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'calls & emails');
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
@@ -1546,7 +1630,7 @@ function renderMini() {
         aria-label="${running ? 'Pause' : 'Time'} ${esc(partName(x))}">
         <span class="mini-row-icon" aria-hidden="true">${running ? '❚❚' : '▶'}</span>
         <span class="mini-row-name">${esc(partName(x))}</span>${running ? '<span class="todo-live">Timing</span>' : ''}</button></li>`;
-    }).join('') || '<li class="hint">Timing the whole project. Add a part below if you want a breakdown.</li>';
+    }).join('') || '<li class="hint">Add a part below to split your time, or just press Start.</li>';
   }
 }
 

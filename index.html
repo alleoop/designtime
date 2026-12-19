@@ -59,7 +59,9 @@
         <p id="cNameMsg" class="field-msg" role="status"></p>
         <label class="field-title">Contact person <input type="text" data-cfield="contactName" maxlength="80" placeholder="Sam Lee"></label>
         <label class="field-title">Email <input type="email" data-cfield="email" maxlength="120" placeholder="sam@northwind.co"></label>
-        <p class="hint">Saves as you type.</p>
+        <label class="field-title">Phone <input type="tel" data-cfield="phone" maxlength="40" placeholder="416 555 0123"></label>
+        <label class="field-title">Notes <textarea data-cfield="notes" rows="2" placeholder="How they like to be contacted, billing contact…"></textarea></label>
+        <div class="save-row"><button type="button" class="btn btn-primary" data-fold="client">Save</button></div>
       </div>
     </section>
 
@@ -79,7 +81,7 @@
         <button type="button" id="addLinkBtn" class="btn-small">+ Add link</button>
         <label class="field-title">Notes <textarea data-pfield="notes" rows="2" placeholder="Anything else to remember"></textarea></label>
         <p class="pick-billing"><span id="projectBilling"></span> <button type="button" id="editRatesBtn" class="btn-link">Edit rate</button></p>
-        <p class="hint">Saves as you type.</p>
+        <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
     </section>
    </div>
@@ -90,7 +92,7 @@
       <div class="card-top">
         <span></span>
         <label class="visually-hidden" for="taskInput">Task name</label>
-        <input id="taskInput" class="task-input" type="text" placeholder="Whole project" maxlength="120">
+        <input id="taskInput" class="task-input" type="text" placeholder="Type what you're working on" maxlength="120">
         <div class="card-top-right">
           <button id="editTaskBtn" class="btn-link">Edit</button>
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
@@ -99,6 +101,13 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
+        <button id="logBtn" class="btn btn-big" hidden><span aria-hidden="true">✓</span> Log it</button>
+      </div>
+      <!-- Right after logging: tag what that time was, in one tap -->
+      <div id="tagBox" class="tag-box" hidden>
+        <p class="tag-q"><span id="tagSaved"></span> What did you work on?</p>
+        <div id="tagChips" class="part-suggest"></div>
+        <button type="button" id="tagSkip" class="btn-link btn-link-muted">Skip</button>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
@@ -113,6 +122,8 @@
       </div>
 
       <!-- Reference pictures: what you worked on, so you remember later -->
+      <details id="refsWrap" class="refs-wrap">
+      <summary>Reference (optional): screenshots and links</summary>
       <div id="refsBox" class="refs">
         <div class="refs-head">
           <span class="box-title">Reference</span>
@@ -128,13 +139,14 @@
         </form>
         <p id="refEmpty" class="hint">Add a screenshot of what you're working on, paste one (Ctrl+V or ⌘V) or drop an image here.</p>
       </div>
+      </details>
     </section>
    </div>
 
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
       <h2 id="todoHeading">Parts <span class="optional">(optional)</span></h2>
-      <p class="hint">Split the project into parts so your invoice shows what you did. Or skip this and time the whole project.</p>
+      <p class="hint">Split your project into parts so the invoice shows what you did. Tick a part when you're done and its time moves to Time logged.</p>
       <div id="partSuggest" class="part-suggest" aria-label="Suggested parts: press one to add it"></div>
       <form id="newTaskForm" class="new-task">
         <label class="visually-hidden" for="newTaskInput">Add a part</label>
@@ -153,7 +165,7 @@
         </div>
         <p class="totals" id="entriesTotals"></p>
         <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
-        <p id="entriesEmpty" class="empty">Nothing logged yet. Press Start; when you pause or switch parts, the time lands here.</p>
+        <p id="entriesEmpty" class="empty">Nothing logged yet. Press "Log it" or tick a part, and its time lands here.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
     </section>
@@ -310,7 +322,7 @@
       <h3 id="entryDialogTitle">Edit time</h3>
       <p id="entryDialogNote" class="hint" hidden></p>
       <label>Project <select name="projectId"></select></label>
-      <label>Part (optional) <input type="text" name="task" maxlength="120" placeholder="Whole project" list="entryPartList" autocomplete="off"></label>
+      <label>Part (optional) <input type="text" name="task" maxlength="120" placeholder="General work" list="entryPartList" autocomplete="off"></label>
       <datalist id="entryPartList"></datalist>
       <label>Date <input type="date" name="date" required></label>
       <label>Time spent <input type="text" name="duration" placeholder="20m, 1:30 or 1.5h" required></label>
