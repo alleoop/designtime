@@ -100,15 +100,31 @@
         </div>
       </div>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-      <!-- Say it like a sentence. Leave it blank to time the whole project. -->
+      <!-- Progress bar: fills toward the next hour. Each "Mark a switch" starts a new coloured chunk. -->
+      <div id="chunkWrap" class="chunk-wrap" hidden>
+        <div id="chunkBar" class="chunk-bar" role="img"></div>
+        <p id="chunkLegend" class="chunk-legend"></p>
+      </div>
+      <!-- Optional: name it first if you like to plan. Leave it blank to just start. -->
       <div class="working-on">
-        <label for="taskInput">I'm working on</label>
+        <label for="taskInput">I'm working on <span class="optional">(optional)</span></label>
         <input id="taskInput" class="task-box" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
       </div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
-        <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
+        <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Mark a switch</button>
+        <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> Stop</button>
       </div>
+      <!-- After Stop: say what each chunk was, or skip -->
+      <section id="sortPanel" class="sort-panel" hidden aria-labelledby="sortHeading">
+        <h3 id="sortHeading">Nice work! What was each chunk?</h3>
+        <p class="hint">Tap a label or type your own. Or skip, and it all counts as whole-project time.</p>
+        <ol id="sortList" class="sort-list"></ol>
+        <div class="sort-actions">
+          <button type="button" id="sortSave" class="btn btn-primary">Save to breakdown</button>
+          <button type="button" id="sortSkip" class="btn">Skip: keep it as whole project</button>
+        </div>
+      </section>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Reference pictures: what you worked on, so you remember later -->
       <div id="refsWrap" hidden>
@@ -389,15 +405,13 @@
     <div class="mini">
       <div class="mini-task" data-mini="task" aria-live="polite"></div>
       <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
+      <div class="chunk-bar" data-mini="bar" aria-hidden="true"></div>
       <div class="mini-controls">
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
+        <button class="btn-small" data-mini="mark" hidden><span aria-hidden="true">⇄</span> Mark a switch</button>
+        <button class="btn-small" data-mini="stop" hidden><span aria-hidden="true">■</span> Stop</button>
       </div>
-      <ul class="mini-list" data-mini="list" aria-label="Parts: press one to time it"></ul>
-      <button type="button" class="mini-quick" data-mini="calls">+ Admin (meetings &amp; consultations)</button>
-      <form class="mini-new" data-mini="newform">
-        <label class="visually-hidden" for="miniNewName">Add a task</label>
-        <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a task">
-      </form>
+      <p class="hint mini-note" data-mini="note" aria-live="polite"></p>
     </div>
   </template>
 

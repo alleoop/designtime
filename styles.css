@@ -610,3 +610,24 @@ li.client-card:hover { outline: none; }
 .tip-down { position: relative; margin: 0 0 14px; padding: 8px 12px; border-radius: 10px; background: var(--text); color: #fff; font-size: 0.85rem; line-height: 1.35; }
 .tip-down::after { content: ""; position: absolute; left: 24px; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--text); }
 .mini-row-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.8rem; flex: none; }
+
+/* Progress bar split into chunks by "Mark a switch" */
+.chunk-wrap { max-width: 420px; margin: 10px auto 0; }
+.chunk-bar { display: flex; height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chunk-bar > span { display: block; height: 100%; transition: width .4s linear; }
+.chunk-bar > span + span { box-shadow: inset 2px 0 0 #fff; }
+.chunk-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin: 8px 0 0; font-size: 0.85rem; color: var(--text); }
+.chunk-legend i, .sort-title i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.chunk-scale { color: var(--muted); }
+.timer-card > .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sort-panel { text-align: left; margin-top: 16px; }
+.sort-panel h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.sort-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 14px; }
+.sort-row { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-small); }
+.sort-title { margin: 0 0 8px; }
+.sort-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip.is-on { background: var(--accent); color: #fff; border-style: solid; }
+.sort-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mini .chunk-bar { margin: 6px 12px 0; height: 10px; }
+.mini-controls { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.mini-note { text-align: center; margin: 8px 12px 0; }

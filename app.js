@@ -301,6 +301,7 @@ function commitSession() {
   const ms = elapsed();
   if (t && ms >= 1000) logTime(t, ms, Date.now() - ms);
   data.current.sessionMs = 0;
+  data.current.marks = [];
   if (isRunning()) data.current.startedAt = Date.now();
   return ms;
 }
@@ -318,7 +319,7 @@ function pause() {
   data.current.sessionMs = (data.current.sessionMs || 0) + Date.now() - data.current.startedAt;
   data.current.startedAt = null;
   save(); renderAll();
-  $('#timerHint').textContent = 'Paused. Your time is saved in the breakdown. Resume, or start a new task.';
+  $('#timerHint').textContent = 'Paused. Resume when you\'re back, or press Stop to sort your chunks.';
 }
 /** "Start a new task": this task's time stays in the breakdown, and the timer is cleared for the next one. */
 function startNewTask() {
@@ -338,6 +339,123 @@ function switchToTask(id, { start = false } = {}) {
   data.current.taskId = id;
   if ((start || wasRunning) && !isRunning()) play(); else { save(); renderAll(); }
 }
+/* ---- Free flow: Start, "Mark a switch" when you change gears, Stop, then say what each chunk was ---- */
+const CHUNK_COLORS = ['#7c3aed', '#0ea5e9', '#16a34a', '#f59e0b', '#db2777'];
+const CHUNK_LABELS = ['Sketches', 'First design', 'Revisions', 'Client feedback', 'Final files', 'Admin (meetings & consultations)'];
+/** The stopwatch split at each marked switch, as a list of lengths. */
+function chunkList() {
+  const total = elapsed();
+  const b = [0, ...(data.current.marks || []).filter((m) => m < total), total];
+  const out = [];
+  for (let i = 1; i < b.length; i++) out.push(b[i] - b[i - 1]);
+  return out;
+}
+function markSwitch() {
+  if (!isRunning()) return;
+  const marks = data.current.marks || (data.current.marks = []);
+  const now = elapsed();
+  if (now - (marks[marks.length - 1] || 0) < 1000) return;
+  marks.push(now);
+  save(); renderAll();
+  $('#timerHint').textContent = `Switch marked. Chunk ${marks.length + 1} started.`;
+}
+function stopTimer() {
+  if (isRunning()) pause();
+  const t = currentTask();
+  const chunks = chunkList();
+  const total = elapsed();
+  if (!t || total < 1000) { data.current.sessionMs = 0; data.current.marks = []; data.current.taskId = null; save(); renderAll(); return; }
+  // a named task with no switches: straight into the breakdown
+  if (t.name && chunks.length < 2) {
+    commitSession(); data.current.taskId = null; save(); renderAll();
+    $('#timerHint').textContent = `${short(total)} on ${t.name} is in your breakdown.`;
+    return;
+  }
+  let end = Date.now();
+  const list = [];
+  for (let i = chunks.length - 1; i >= 0; i--) { list.unshift({ ms: chunks[i], start: end - chunks[i], label: t.name || '' }); end -= chunks[i]; }
+  data.pending = { taskId: t.id, projectId: t.projectId, chunks: list.filter((c) => c.ms >= 1000) };
+  data.current.sessionMs = 0; data.current.marks = []; data.current.taskId = null;
+  save(); renderAll();
+  $('#timerHint').textContent = '';
+}
+/** Puts each chunk on its task (made if needed). Skipped or unlabelled chunks go to what you were timing. */
+function saveChunks(skip) {
+  const pd = data.pending;
+  if (!pd) return;
+  const base = task(pd.taskId) || wholeTask();
+  for (const c of pd.chunks) {
+    const name = skip ? '' : String(c.label || '').trim();
+    let target = base;
+    if (name && name.toLowerCase() !== (base.name || '').toLowerCase()) {
+      target = data.tasks.find((x) => !x.archived && !x.done && x.projectId === pd.projectId && x.name.toLowerCase() === name.toLowerCase())
+        || addTask(name, pd.projectId);
+    }
+    logTime(target, c.ms, c.start);
+  }
+  data.pending = null;
+  sortKey = '';
+  save(); renderAll();
+  $('#timerHint').textContent = skip ? 'Saved as whole-project time in your breakdown.' : 'Saved to your breakdown. Tick and log it when you\'re ready.';
+}
+function chunkBarHtml(chunks) {
+  const total = chunks.reduce((a, b) => a + b, 0);
+  const H = 3600000;
+  const scale = Math.max(H, Math.ceil(total / H) * H);
+  return chunks.map((ms, i) => `<span style="width:${(ms / scale) * 100}%;background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}"></span>`).join('');
+}
+function renderChunks() {
+  const chunks = chunkList();
+  const show = hasTimer() && !data.pending;
+  $('#chunkWrap').hidden = !show;
+  if (!show) return;
+  const total = elapsed();
+  const scaleH = Math.max(1, Math.ceil(total / 3600000));
+  $('#chunkBar').innerHTML = chunkBarHtml(chunks);
+  $('#chunkBar').setAttribute('aria-label', `${chunks.length} chunk${chunks.length === 1 ? '' : 's'} so far, ${short(total)} of ${scaleH} hour${scaleH === 1 ? '' : 's'}`);
+  $('#chunkLegend').innerHTML = chunks.map((ms, i) => `<span><i style="background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}" aria-hidden="true"></i>Chunk ${i + 1} · ${short(ms)}</span>`).join('')
+    + `<span class="chunk-scale">of ${scaleH}h</span>`;
+}
+let sortKey = '';
+function renderSort() {
+  const pd = data.pending;
+  $('#sortPanel').hidden = !pd;
+  $('.working-on').hidden = !!pd;
+  $('#timeDisplay').hidden = !!pd;
+  $('.timer-card > .controls').hidden = !!pd;
+  if (!pd) { sortKey = ''; return; }
+  const key = JSON.stringify(pd.chunks.map((c) => c.label));
+  if (key === sortKey && $('#sortList').children.length) return;
+  sortKey = key;
+  const own = data.tasks.filter((x) => x.name && !x.archived && x.projectId === pd.projectId).map((x) => x.name);
+  const labels = [...new Set([...own, ...CHUNK_LABELS])];
+  $('#sortList').innerHTML = pd.chunks.map((c, i) => `<li class="sort-row">
+      <p class="sort-title"><i style="background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}" aria-hidden="true"></i><strong>Chunk ${i + 1}</strong> · ${short(c.ms)}</p>
+      <div class="sort-chips">${labels.map((l) => `<button type="button" class="chip ${c.label === l ? 'is-on' : ''}" aria-pressed="${c.label === l}" data-chunk="${i}" data-label="${esc(l)}">${esc(l)}</button>`).join('')}</div>
+      <label class="visually-hidden" for="chunkName${i}">Name chunk ${i + 1}</label>
+      <input id="chunkName${i}" class="task-box sort-input" data-chunk-input="${i}" value="${esc(c.label)}" placeholder="Or type your own" maxlength="120" autocomplete="off">
+    </li>`).join('');
+}
+$('#sortList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-chunk]');
+  if (!b || !data.pending) return;
+  const c = data.pending.chunks[+b.dataset.chunk];
+  c.label = c.label === b.dataset.label ? '' : b.dataset.label;
+  save(); renderSort();
+});
+$('#sortList').addEventListener('input', (ev) => {
+  const i = ev.target.dataset.chunkInput;
+  if (i === undefined || !data.pending) return;
+  data.pending.chunks[+i].label = ev.target.value;
+  sortKey = JSON.stringify(data.pending.chunks.map((c) => c.label)); // keep typing without a redraw
+  $$(`[data-chunk="${i}"]`).forEach((b) => { const on = b.dataset.label === ev.target.value; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  save();
+});
+$('#sortSave').addEventListener('click', () => saveChunks(false));
+$('#sortSkip').addEventListener('click', () => saveChunks(true));
+$('#markBtn').addEventListener('click', markSwitch);
+$('#stopBtn').addEventListener('click', stopTimer);
+
 /** Starts timing a task by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
 function timePart(name) {
   const t = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
@@ -374,6 +492,7 @@ function renderTimer() {
   $('#timeDisplay').textContent = clock(ms);
   const t = currentTask();
   if (t && document.activeElement?.dataset?.timeEdit !== t.id) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
+  renderChunks();
   document.title = isRunning() ? `${clock(ms)} · ${partName(t)}` : 'Designtime';
   renderMini();
 }
@@ -388,7 +507,9 @@ function renderTimerControls() {
   const tp0 = project(t?.projectId) || p;
   $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
-  $('#newTaskBtn').hidden = !hasTimer() || running;
+  $('#markBtn').hidden = !running;
+  $('#stopBtn').hidden = !hasTimer();
+  renderSort();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
@@ -404,7 +525,6 @@ function renderTimerControls() {
   renderRefs();
   renderTimer();
 }
-$('#newTaskBtn').addEventListener('click', startNewTask);
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
   const t = currentTask();
@@ -1629,22 +1749,8 @@ $('#popoutBtn').addEventListener('click', async () => {
   miniWin.document.body.appendChild($('#miniTemplate').content.cloneNode(true));
   const d = miniWin.document;
   $('[data-mini=play]', d).addEventListener('click', play);
-  $('[data-mini=calls]', d).addEventListener('click', () => timePart('Admin (meetings & consultations)'));
-  $('[data-mini=list]', d).addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-task]');
-    if (!b) return;
-    // pressing the running task pauses it; pressing any other task times it
-    if (b.dataset.task === data.current.taskId && isRunning()) pause();
-    else switchToTask(b.dataset.task, { start: true });
-  });
-  $('[data-mini=newform]', d).addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const input = $('[data-mini=newname]', d);
-    if (!input.value.trim()) return;
-    const t = addTask(input.value.trim());
-    input.value = '';
-    switchToTask(t.id, { start: true });
-  });
+  $('[data-mini=mark]', d).addEventListener('click', markSwitch);
+  $('[data-mini=stop]', d).addEventListener('click', stopTimer);
   miniWin.addEventListener('pagehide', () => { miniWin = null; });
   renderMini();
 });
@@ -1655,27 +1761,18 @@ function renderMini() {
   const p = t ? project(t.projectId) : null;
   const cp = p || currentProject();
   $('[data-mini=task]', d).innerHTML = `${esc(partName(t))}<small>${cp ? esc(cp.client) + ' · ' + esc(cp.name) : ''}</small>`;
-  // the task's total so far (today's draft + this stretch), so switching tasks doesn't look like a reset
-  $('[data-mini=time]', d).textContent = clock(taskMs(t));
+  $('[data-mini=time]', d).textContent = clock(elapsed());
+  const running = isRunning();
   const playBtn = $('[data-mini=play]', d);
-  playBtn.textContent = isRunning() ? '❚❚' : '▶';
-  playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
-  const general = currentProject() ? wholeTask() : null;
-  const list = [...(general ? [general] : []), ...listedParts()];
-  $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'admin (meetings & consultations)');
-  const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
-  if (key !== miniTabsKey) {
-    miniTabsKey = key;
-    $('[data-mini=list]', d).innerHTML = list.map((x) => {
-      const on = x.id === data.current.taskId;
-      const running = on && isRunning();
-      return `<li><button class="mini-row ${on ? 'is-active' : ''}" data-task="${x.id}"
-        aria-label="${running ? 'Pause' : 'Time'} ${esc(partName(x))}">
-        <span class="mini-row-icon" aria-hidden="true">${running ? '❚❚' : '▶'}</span>
-        <span class="mini-row-name">${esc(partName(x))}</span>${running ? '<span class="todo-live">Timing</span>' : ''}<span class="mini-row-time" data-mini-time="${x.id}"></span></button></li>`;
-    }).join('') || '<li class="hint">Add a task below to split your time, or just press Start.</li>';
-  }
-  for (const x of list) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = short(taskMs(x)); }
+  playBtn.textContent = running ? '❚❚' : '▶';
+  playBtn.setAttribute('aria-label', running ? 'Pause timer' : 'Start timer');
+  $('[data-mini=mark]', d).hidden = !running;
+  $('[data-mini=stop]', d).hidden = !hasTimer();
+  const chunks = chunkList();
+  $('[data-mini=bar]', d).hidden = !hasTimer();
+  $('[data-mini=bar]', d).innerHTML = chunkBarHtml(chunks);
+  $('[data-mini=note]', d).textContent = data.pending ? 'Stopped. Say what each chunk was in the main window.'
+    : hasTimer() ? `Chunk ${chunks.length} · ${short(chunks[chunks.length - 1] || 0)}` : 'Press ▶ to start. Mark a switch when you change gears.';
 }
 
 /* ---------- 9. START-UP ---------- */
