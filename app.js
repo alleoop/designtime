@@ -451,7 +451,7 @@ function branchHtml(t, isMain) {
     </span>
     ${timeCellHtml(t)}
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
-    ${isMain ? '<span class="todo-edit-spacer"></span>' : `<button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`}
+    ${isMain ? `<button class="todo-edit" data-edit-project="${t.projectId}" aria-label="Edit project ${esc(partName(t))}: name, client and rate">Edit</button>` : `<button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`}
   </li>`;
 }
 function renderTodos() {
