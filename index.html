@@ -89,7 +89,6 @@
         <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
     </section>
-     <p id="lockHint" class="lock-hint" hidden>👆 Add a client and a project to start timing.</p>
     </section>
     <section class="timer-card" aria-labelledby="activeTaskHeading">
       <!-- Top: today's date and the project you're timing, Edit + live dot on the right -->
@@ -103,9 +102,8 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <!-- Say it like a sentence. Leave it blank to time the whole project. -->
       <div class="working-on">
-        <p id="blankTip" class="tip-down">No tasks, just the whole project? Leave this blank. You can add tasks later!</p>
         <label for="taskInput">I'm working on</label>
-        <input id="taskInput" class="task-box" type="text" placeholder="Sketches" aria-describedby="blankTip" maxlength="120" autocomplete="off">
+        <input id="taskInput" class="task-box" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
       </div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>

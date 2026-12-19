@@ -384,7 +384,6 @@ function renderTimerControls() {
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
   input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Sketches';
-  $('#blankTip').hidden = hasTimer();
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
   $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
@@ -985,8 +984,6 @@ function renderBars() {
   $('#projectInfo').hidden = !(projectOpen && p);
   // Nothing below Details works until a client and a project are chosen
   const locked = !p && !hasTimer();
-  $('#lockHint').hidden = !locked;
-  $('#lockHint').textContent = noClient ? '👆 Add a client and a project to start timing.' : '👆 Add a project for this client to start timing.';
   for (const el of [$('.timer-card'), $('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
