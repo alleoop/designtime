@@ -1527,6 +1527,7 @@ function renderMini() {
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
   const list = listedParts().filter((x) => x.name || x.id === data.current.taskId);
+  $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'calls & emails');
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
     miniTabsKey = key;
