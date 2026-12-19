@@ -158,6 +158,10 @@
         </div>
         <p class="totals" id="entriesTotals"></p>
         <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
+        <details id="invoicedWrap" class="done-wrap" hidden>
+          <summary>Already invoiced (<span id="invoicedCount">0</span>)</summary>
+          <ul id="invoicedList" class="entries-list"></ul>
+        </details>
         <p id="entriesEmpty" class="empty">Nothing final yet. Tick tasks in the breakdown and press Log, and they land here.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
@@ -321,7 +325,6 @@
       <label>Time spent <input type="text" name="duration" placeholder="20m, 1:30 or 1.5h" required></label>
       <label>Note for the client (optional) <textarea name="notes" rows="2" placeholder="Moved logo left after client feedback"></textarea></label>
       <label class="check extra-field"><input type="checkbox" name="extra"> Extra work beyond the agreed price (billed at the hourly rate)</label>
-      <label class="check"><input type="checkbox" name="billed"> Already invoiced</label>
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="deleteEntryBtn">Delete</button>
         <span class="spacer"></span>
