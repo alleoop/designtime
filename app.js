@@ -289,7 +289,7 @@ function logTask(id, { render = true } = {}) {
   const ms = t.draftMs || 0;
   if (ms > 0) {
     data.entries.unshift({ id: uid(), taskId: t.id, task: t.name, projectId: t.projectId, serviceId: t.serviceId, rate: t.rate ?? null,
-      start: t.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false });
+      start: t.firstStart || Date.now() - ms, durationMs: Math.max(ms, 1000), notes: '', billed: false, refs: [...(t.refs || [])] });
   }
   t.done = true; t.draftMs = 0; t.firstStart = null;
   if (data.current.taskId === t.id) data.current.taskId = null;
@@ -331,6 +331,7 @@ function renderTimerControls() {
   const tp = project(t?.projectId);
   const cp = currentProject();
   $('#timerHint').textContent = !freeMode() && running && tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
+  renderRefs();
   renderTimer();
 }
 $('#taskInput').addEventListener('change', (ev) => {
@@ -367,6 +368,7 @@ function todoHtml(t) {
     <button class="todo-main" data-select="${t.id}" aria-label="Make ${esc(t.name)} the active task">
       <span class="todo-name">${esc(t.name)}</span>
     </button>
+    ${t.refs?.length ? `<span class="todo-refs">${t.refs.length} ref${t.refs.length === 1 ? '' : 's'}</span>` : ''}
     <span class="todo-time" data-todo-time="${t.id}">${short(taskMs(t))}</span>
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(t.name)}">${live ? '❚❚' : '▶'}</button>
     <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>
@@ -507,6 +509,121 @@ $('#removeTaskBtn').addEventListener('click', () => {
 });
 $('#editTaskBtn').addEventListener('click', () => { const t = ensureTask(); save(); renderAll(); openTaskDialog(t.id); });
 
+/* ---------- 3b. REFERENCE SCREENSHOTS ----------
+   Pictures are big, so they're kept in the browser's file storage (IndexedDB), not with the rest of your data.
+   A task (and the time log row it becomes) just remembers their ids in task.refs / entry.refs. */
+const REF_DB = 'designtime-files';
+let refDbPromise = null;
+function refDb() {
+  if (!refDbPromise) {
+    refDbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(REF_DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('images');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return refDbPromise;
+}
+async function refStore(mode) { return (await refDb()).transaction('images', mode).objectStore('images'); }
+async function putRef(id, blob) {
+  const st = await refStore('readwrite');
+  return new Promise((res, rej) => { const r = st.put(blob, id); r.onsuccess = res; r.onerror = () => rej(r.error); });
+}
+const refUrls = new Map();
+async function refUrl(id) {
+  if (refUrls.has(id)) return refUrls.get(id);
+  const st = await refStore('readonly');
+  const blob = await new Promise((res) => { const r = st.get(id); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+  const url = blob ? URL.createObjectURL(blob) : '';
+  refUrls.set(id, url);
+  return url;
+}
+async function deleteRef(id) {
+  // only delete the picture once nothing points at it any more
+  if (data.tasks.some((t) => !t.archived && (t.refs || []).includes(id)) || data.entries.some((e) => (e.refs || []).includes(id))) return;
+  const st = await refStore('readwrite');
+  st.delete(id);
+  if (refUrls.get(id)) URL.revokeObjectURL(refUrls.get(id));
+  refUrls.delete(id);
+}
+/** Shrinks a picture to at most 1600px wide so it doesn't fill up the computer. */
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise((res) => cv.toBlob((b) => res(b || file), 'image/jpeg', 0.85));
+  } catch { return file; }
+}
+async function addRefs(files) {
+  const imgs = [...files].filter((f) => f.type.startsWith('image/'));
+  if (!imgs.length) return;
+  const t = ensureTask();
+  t.refs = t.refs || [];
+  for (const f of imgs) {
+    const id = uid();
+    await putRef(id, await shrinkImage(f));
+    t.refs.push(id);
+  }
+  save(); renderAll();
+}
+/** Fills in <img data-ref-img="id"> pictures once they've loaded from storage. */
+function hydrateRefs(root = document) {
+  $$('img[data-ref-img]', root).forEach(async (img) => {
+    if (img.getAttribute('src')) return;
+    const url = await refUrl(img.dataset.refImg);
+    if (url) img.src = url; else img.closest('.ref-thumb')?.classList.add('is-missing');
+  });
+}
+function refThumbsHtml(ids, owner, label) {
+  return ids.map((id, i) => `<button type="button" class="ref-thumb" data-ref-open="${id}" data-ref-owner="${owner}"
+    aria-label="Open reference ${i + 1} for ${esc(label)}"><img data-ref-img="${id}" alt=""></button>`).join('');
+}
+function renderRefs() {
+  const t = currentTask();
+  const ids = t?.refs || [];
+  $('#refList').innerHTML = refThumbsHtml(ids, `task:${t?.id || ''}`, t?.name || 'this task');
+  $('#refEmpty').hidden = ids.length > 0;
+  hydrateRefs($('#refList'));
+}
+$('#refInput').addEventListener('change', async (ev) => { await addRefs(ev.target.files); ev.target.value = ''; });
+// Paste a screenshot anywhere on the Timer page (when you're not typing in a box)
+document.addEventListener('paste', (ev) => {
+  if (!$('#view-timer').classList.contains('is-active')) return;
+  const files = [...(ev.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  ev.preventDefault();
+  addRefs(files);
+});
+const refsBox = $('#refsBox');
+refsBox.addEventListener('dragover', (ev) => { ev.preventDefault(); refsBox.classList.add('is-drop'); });
+refsBox.addEventListener('dragleave', () => refsBox.classList.remove('is-drop'));
+refsBox.addEventListener('drop', (ev) => { ev.preventDefault(); refsBox.classList.remove('is-drop'); addRefs(ev.dataTransfer.files); });
+
+// Big view of a picture, with Remove (asks first)
+let viewing = null;
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-ref-open]');
+  if (!b) return;
+  viewing = { id: b.dataset.refOpen, owner: b.dataset.refOwner };
+  $('#refViewerImg').src = await refUrl(viewing.id);
+  $('#refViewer').showModal();
+});
+$('#refRemoveBtn').addEventListener('click', () => {
+  if (!viewing || !confirm('Remove this reference picture?')) return;
+  const [kind, id] = viewing.owner.split(':');
+  const holder = kind === 'task' ? task(id) : data.entries.find((e) => e.id === id);
+  if (holder) holder.refs = (holder.refs || []).filter((x) => x !== viewing.id);
+  save();
+  deleteRef(viewing.id);
+  $('#refViewer').close();
+  viewing = null;
+  renderAll();
+});
+
 /* ---------- 4. TIME LOGGED (finished tasks, with billed switches) ---------- */
 
 function renderEntries() {
@@ -530,8 +647,10 @@ function renderEntries() {
         <span class="bill-track" aria-hidden="true"><span class="bill-knob"></span></span>
         <span class="bill-text" aria-hidden="true">${e.billed ? 'Billed' : 'Unbilled'}</span>
       </button>
+      ${e.refs?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs, `entry:${e.id}`, e.task)}</div>` : ''}
     </li>`;
   }).join('');
+  hydrateRefs($('#entriesList'));
 }
 
 $('#entriesList').addEventListener('click', (ev) => {

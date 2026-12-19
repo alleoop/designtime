@@ -108,6 +108,17 @@
         <button id="stopBtn" class="btn btn-big" disabled><span aria-hidden="true">✓</span> Log it</button>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
+
+      <!-- Reference pictures: what you worked on, so you remember later -->
+      <div id="refsBox" class="refs">
+        <div class="refs-head">
+          <span class="box-title">Reference</span>
+          <label class="btn-small refs-add">+ Add screenshot
+            <input type="file" id="refInput" accept="image/*" multiple class="visually-hidden"></label>
+        </div>
+        <div id="refList" class="ref-list"></div>
+        <p id="refEmpty" class="hint">Add a screenshot of what you're working on, paste one (Ctrl+V or ⌘V) or drop an image here.</p>
+      </div>
     </section>
    </div>
 
@@ -353,6 +364,17 @@
   </dialog>
 
   <!-- The floating mini timer is built from this template -->
+  <dialog id="refViewer" class="ref-viewer" aria-label="Reference picture">
+    <form method="dialog">
+      <img id="refViewerImg" alt="Reference picture">
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger" id="refRemoveBtn">Remove</button>
+        <span class="spacer"></span>
+        <button value="close" class="btn btn-primary">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <template id="miniTemplate">
     <div class="mini">
       <div class="mini-task" data-mini="task" aria-live="polite"></div>

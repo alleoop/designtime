@@ -460,3 +460,23 @@ li.client-card:hover { outline: none; }
 .todo-assign { flex-basis: 100%; display: flex; gap: 8px; padding-left: 34px; }
 .todo-assign label { flex: 1; min-width: 0; }
 .todo-assign select { width: 100%; font-size: 0.85rem; padding: 4px 8px; }
+
+/* Reference screenshots */
+.refs { margin-top: 16px; padding: 12px; border: 1.5px dashed var(--line, #ddd); border-radius: 12px; text-align: left; }
+.refs.is-drop { border-color: var(--accent); background: var(--accent-soft); }
+.refs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.refs-head .box-title { margin: 0; }
+.refs-add { cursor: pointer; }
+.refs-add:focus-within { outline: 2px solid var(--accent); }
+.ref-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ref-list:empty { display: none; }
+.refs .hint { margin: 8px 0 0; }
+.ref-thumb { width: 84px; height: 60px; padding: 0; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow: hidden; background: #eee; cursor: zoom-in; }
+.ref-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ref-thumb.is-missing::after { content: 'missing'; font-size: 0.7rem; color: var(--muted); }
+.entry { flex-wrap: wrap; }
+.entry-refs { flex-basis: 100%; display: flex; gap: 6px; padding: 0 0 4px 14px; }
+.entry-refs .ref-thumb { width: 56px; height: 40px; }
+.todo-refs { font-size: 0.75rem; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.ref-viewer { max-width: min(92vw, 1100px); }
+.ref-viewer img { max-width: 100%; max-height: 72vh; display: block; margin: 0 auto 10px; border-radius: 8px; }
