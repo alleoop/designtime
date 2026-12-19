@@ -252,7 +252,6 @@ function taskMs(t) {
   return draftMs(t) + (t.id === data.current.taskId ? elapsed() : 0);
 }
 const loggedEntries = () => data.entries.filter((e) => !e.draft);
-const timeBy = () => (data.settings.timeBy === 'task' ? 'task' : 'project');
 
 /** The tasks for the project on screen. */
 const projectTasks = () => openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null));
@@ -272,14 +271,12 @@ function wholeTask() {
   const pid = currentProject()?.id || defaultProjectId();
   return projectTasks().find((t) => !t.name && t.projectId === pid) || addTask('', pid);
 }
-/** What Start times: the main branch (By project), or the chosen task (By task). */
+/** What Start times: the task you typed or picked, or the whole project if you didn't name one. */
 function ensureTask() {
   const t = currentTask();
+  const name = $('#taskInput').value.trim();
+  if (name && !(t && t.name === name)) return projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
   if (t && !t.done && !t.archived && t.projectId === currentProject()?.id) return t;
-  if (timeBy() === 'task') {
-    const first = namedParts()[0];
-    if (first) return first;
-  }
   return wholeTask();
 }
 
@@ -336,8 +333,6 @@ function switchToTask(id, { start = false } = {}) {
   const wasRunning = isRunning();
   if (id !== data.current.taskId) commitSession();
   data.current.taskId = id;
-  const t = task(id);
-  data.settings.timeBy = t && t.name ? 'task' : 'project';
   if ((start || wasRunning) && !isRunning()) play(); else { save(); renderAll(); }
 }
 /** Starts timing a task by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
@@ -420,7 +415,8 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = timeBy() === 'project' ? (p ? `${p.name} (main branch)` : 'Pick a project above') : 'Type a task name';
+  input.placeholder = t && !t.name && (hasTimer() || running) ? `${p ? p.name : 'Project'}: whole project` : 'What are you working on?';
+  $('#wholeBtn').hidden = running || (t && !t.name && hasTimer());
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
   $('#addToProjectBtn').hidden = !hasTimer();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
@@ -428,7 +424,6 @@ function renderTimerControls() {
   const state = running ? 'Timer running' : 'Timer stopped';
   dot.className = 'live-dot' + (running ? ' is-running' : '');
   dot.setAttribute('aria-label', state); dot.title = state;
-  for (const b of $$('[data-timeby]')) { const on = b.dataset.timeby === timeBy(); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); }
   const tp = project(t?.projectId);
   if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : 'Taking a quick break? Leave it running and use "I stepped away" after.';
   $('#awayBtn').hidden = !t || !(hasTimer() || draftMs(t) > 0);
@@ -437,25 +432,18 @@ function renderTimerControls() {
   renderTimer();
 }
 $('#addToProjectBtn').addEventListener('click', addToProject);
-for (const b of $$('[data-timeby]')) {
-  b.addEventListener('click', () => {
-    if (b.dataset.timeby === timeBy()) return;
-    if (b.dataset.timeby === 'project') return void switchToTask(wholeTask().id);
-    const first = namedParts()[0];
-    if (!first) {
-      data.settings.timeBy = 'task'; save(); renderAll();
-      $('#timerHint').textContent = 'Add a task in the Project Breakdown, then press its ▶.';
-      $('#newTaskInput').focus();
-      return;
-    }
-    switchToTask((currentTask()?.name ? currentTask() : first).id);
-  });
-}
+// "Just time the whole project": no task name needed
+$('#wholeBtn').addEventListener('click', () => {
+  $('#taskInput').value = '';
+  const w = wholeTask();
+  if (data.current.taskId !== w.id) switchToTask(w.id, { start: true });
+  else if (!isRunning()) play();
+});
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
   const t = currentTask();
   if (t && t.name && name) renameTask(t, name);
-  else if (name) { // typing a name while on the main branch makes it a task
+  else if (name) { // typing a name picks that task (and moves a running timer to it)
     const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
     switchToTask(nt.id);
   }
@@ -505,7 +493,8 @@ function renderTodos() {
     $('#todoList').innerHTML = '<li class="hint">Pick or add a client and project in Details, and it becomes your main branch here.</li>';
   } else {
     const main = projectTasks().find((x) => !x.name) || { id: '__main', name: '', projectId: p.id };
-    $('#todoList').innerHTML = branchHtml(main, true) + namedParts().map((t) => branchHtml(t, false)).join('');
+    $('#todoList').innerHTML = branchHtml(main, true) + namedParts().map((t) => branchHtml(t, false)).join('')
+      + (namedParts().length ? '' : '<li class="plan-first">Plan your tasks first (optional). Tap a suggestion or add your own, then press ▶ on one to time it.</li>');
   }
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
   const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));

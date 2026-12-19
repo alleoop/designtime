@@ -548,3 +548,6 @@ li.client-card:hover { outline: none; }
 .time-input { width: 6.5em; font: inherit; font-size: 0.9rem; padding: 2px 6px; border: 1.5px solid var(--accent); border-radius: 6px; }
 .todo-edit-spacer { width: 26px; flex: none; }
 .todo .todo-main { display: grid; }
+
+.whole-btn { display: block; margin: 8px auto 0; }
+.plan-first { margin-left: 26px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: var(--radius-small); color: var(--muted); font-size: 0.85rem; list-style: none; }

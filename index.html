@@ -88,17 +88,11 @@
     </section>
     </section>
     <section class="timer-card" aria-labelledby="activeTaskHeading">
-      <div class="timing-head">
-        <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
-        <div class="mode-toggle" role="group" aria-label="What the timer times">
-          <button type="button" data-timeby="task" aria-pressed="false">By task</button>
-          <button type="button" data-timeby="project" aria-pressed="true">By project</button>
-        </div>
-      </div>
+      <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
       <div class="card-top">
         <span></span>
         <label class="visually-hidden" for="taskInput">Task name</label>
-        <input id="taskInput" class="task-input" type="text" placeholder="Type what you're working on" maxlength="120">
+        <input id="taskInput" class="task-input" type="text" placeholder="What are you working on?" maxlength="120">
         <div class="card-top-right">
           <button id="editTaskBtn" class="btn-link">Edit</button>
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
@@ -109,6 +103,7 @@
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
         <button id="addToProjectBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Add to project</button>
       </div>
+      <button type="button" id="wholeBtn" class="btn-link whole-btn">Just time the whole project</button>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
       <div class="away-row">
