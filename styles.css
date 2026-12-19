@@ -528,3 +528,23 @@ li.client-card:hover { outline: none; }
 .refs-wrap > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .refs-wrap[open] > summary { margin-bottom: 8px; }
 .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------- Timer page from alle's wireframe (Dec 19, 3 AM) ---------- */
+.details-box { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 4px; }
+.details-box .pick-box { box-shadow: none; padding: 8px 0; border-radius: 0; background: transparent; }
+.details-box .pick-box + .pick-box { border-top: 1px solid var(--line); }
+.timing-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.timing-head .mode-toggle { display: inline-flex; border: 1.5px solid var(--line); border-radius: 999px; padding: 2px; background: var(--bg); }
+.timing-head .mode-toggle button { border: 0; background: transparent; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.8rem; cursor: pointer; color: var(--muted); }
+.timing-head .mode-toggle button.is-on { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tree .todo-parent { margin-bottom: 2px; }
+.tree-add { margin-left: 26px; position: relative; padding-top: 6px; }
+.tree-add::before { content: ""; position: absolute; left: -16px; top: -6px; height: 34px; width: 12px; border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); border-bottom-left-radius: 6px; }
+.tree-add .new-task { display: flex; align-items: center; gap: 8px; }
+.tree-add .new-task input { flex: 1; }
+.log-row { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 14px 0 6px; }
+.time-edit { border: 1px dashed transparent; background: none; border-radius: 6px; padding: 2px 6px; cursor: text; font: inherit; }
+.time-edit:hover, .time-edit:focus-visible { border-color: var(--accent); }
+.time-input { width: 6.5em; font: inherit; font-size: 0.9rem; padding: 2px 6px; border: 1.5px solid var(--accent); border-radius: 6px; }
+.todo-edit-spacer { width: 26px; flex: none; }
+.todo .todo-main { display: grid; }

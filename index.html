@@ -45,8 +45,10 @@
    <p id="rateNudge" class="rate-nudge" hidden>
      New here? <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper">Work out your hourly rate</button> first, so every project starts with a rate you can defend.
    </p>
-   <!-- Client and project boxes: pick from the menu, press the arrow to see or edit the details -->
-   <div class="pick-row">
+   <div class="col-left">
+    <!-- Details: client and project in one box. Pick from the menu, press the arrow to see or edit them. -->
+    <section class="details-box" aria-labelledby="detailsHeading">
+     <h2 id="detailsHeading" class="box-title">Details</h2>
     <section class="pick-box" aria-label="Client">
       <div class="pick-head">
         <label for="clientSelect" class="pick-label">Client</label>
@@ -84,11 +86,15 @@
         <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
     </section>
-   </div>
-
-   <div class="col-left">
+    </section>
     <section class="timer-card" aria-labelledby="activeTaskHeading">
-      <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
+      <div class="timing-head">
+        <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
+        <div class="mode-toggle" role="group" aria-label="What the timer times">
+          <button type="button" data-timeby="task" aria-pressed="false">By task</button>
+          <button type="button" data-timeby="project" aria-pressed="true">By project</button>
+        </div>
+      </div>
       <div class="card-top">
         <span></span>
         <label class="visually-hidden" for="taskInput">Task name</label>
@@ -101,13 +107,7 @@
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
-        <button id="logBtn" class="btn btn-big" hidden><span aria-hidden="true">✓</span> Log it</button>
-      </div>
-      <!-- Right after logging: tag what that time was, in one tap -->
-      <div id="tagBox" class="tag-box" hidden>
-        <p class="tag-q"><span id="tagSaved"></span> What did you work on?</p>
-        <div id="tagChips" class="part-suggest"></div>
-        <button type="button" id="tagSkip" class="btn-link btn-link-muted">Skip</button>
+        <button id="addToProjectBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Add to project</button>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
@@ -145,17 +145,23 @@
 
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
-      <h2 id="todoHeading">Parts <span class="optional">(optional)</span></h2>
-      <p class="hint">Split your project into parts so the invoice shows what you did. Tick a part when you're done and its time moves to Time logged.</p>
-      <div id="partSuggest" class="part-suggest" aria-label="Suggested parts: press one to add it"></div>
-      <form id="newTaskForm" class="new-task">
-        <label class="visually-hidden" for="newTaskInput">Add a part</label>
-        <span class="new-task-plus" aria-hidden="true">+</span>
-        <input id="newTaskInput" type="text" maxlength="120" placeholder="Add your own part" autocomplete="off">
-        <button class="btn-small" type="submit">Add</button>
-      </form>
+      <h2 id="todoHeading">Project Breakdown</h2>
+      <p class="hint">Your project is the main branch. Add the tasks you'll do under it, time them, then tick them and press Log.</p>
       <div id="todoArea">
-        <ul id="todoList" class="todo-list"></ul>
+        <ul id="todoList" class="todo-list tree"></ul>
+        <div class="tree-add">
+          <div id="partSuggest" class="part-suggest" aria-label="Quick add: press one to add it as a task"></div>
+          <form id="newTaskForm" class="new-task">
+            <label class="visually-hidden" for="newTaskInput">Add a task</label>
+            <span class="new-task-plus" aria-hidden="true">+</span>
+            <input id="newTaskInput" type="text" maxlength="120" placeholder="Add a task" autocomplete="off">
+            <button class="todo-play" type="button" id="newTaskPlay" aria-label="Add this task and start timing it">▶</button>
+          </form>
+        </div>
+      </div>
+      <div class="log-row">
+        <span id="logHint" class="hint"></span>
+        <button type="button" id="logSelectedBtn" class="btn btn-primary">Log</button>
       </div>
 
       <div class="logged">
@@ -165,7 +171,7 @@
         </div>
         <p class="totals" id="entriesTotals"></p>
         <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
-        <p id="entriesEmpty" class="empty">Nothing logged yet. Press "Log it" or tick a part, and its time lands here.</p>
+        <p id="entriesEmpty" class="empty">Nothing final yet. Tick tasks in the breakdown and press Log, and they land here.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
     </section>

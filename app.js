@@ -229,57 +229,61 @@ function projectOptions(selectedId, includeArchived = false, compact = false) {
   return data.projects.filter((p) => includeArchived || !p.archived || p.id === selectedId)
     .map((p) => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)}${compact ? '' : ' · ' + esc(p.client)}</option>`).join('');
 }
-/* ---------- 3. NOW TIMING & PARTS ---------- */
+/* ---------- 3. NOW TIMING & PROJECT BREAKDOWN ---------- */
 /*
   How time works:
-  - One timer per project. You don't need to name anything: it times the "whole project".
-  - Parts (Sketches, Revisions, Calls & emails…) are optional. Each part is a task.
-  - Pausing, or switching to another part, saves the time straight into the time log.
-    Nothing to tick, nothing to "log". Fix anything afterwards with Edit or "I stepped away".
+  - The Project Breakdown is a tree: your project is the main branch, tasks branch off it.
+  - "Now timing" is a stopwatch. It times the main branch (By project) or one task (By task).
+    "Add to project" (or switching to another task) drops that stretch onto its branch as draft time.
+  - Draft time (entry.draft = true) waits in the breakdown. Tick tasks and press Log to make them
+    final: they move to Time logged, ready for the invoice.
 */
 
 const isRunning = () => data.current.startedAt !== null;
 const currentTask = () => task(data.current.taskId);
-const partName = (t) => (t && t.name) || 'General work';
-/* Time you've timed but not logged yet is a "draft" row (entry.draft = true). It shows on the part, not in Time logged.
-   "Log it" (or ticking a part) moves it into Time logged, ready for the invoice. */
+const partName = (t) => (t && t.name) || project(t?.projectId)?.name || 'General work';
 const draftMs = (t) => data.entries.filter((e) => e.taskId === t.id && e.draft).reduce((s, e) => s + e.durationMs, 0);
-/** Time on a part that isn't logged yet (paused drafts + the stretch running now). */
+/** The stopwatch: time since the last "Add to project". */
+const elapsed = () => (data.current.sessionMs || 0) + (isRunning() ? Date.now() - data.current.startedAt : 0);
+const hasTimer = () => elapsed() > 0;
+/** Time on a branch that isn't logged yet (its drafts + the stopwatch, if it's the one being timed). */
 function taskMs(t) {
   if (!t) return 0;
-  return draftMs(t) + (t.id === data.current.taskId && isRunning() ? Date.now() - data.current.startedAt : 0);
+  return draftMs(t) + (t.id === data.current.taskId ? elapsed() : 0);
 }
 const loggedEntries = () => data.entries.filter((e) => !e.draft);
-const elapsed = () => taskMs(currentTask());
-const hasTimer = () => elapsed() > 0;
+const timeBy = () => (data.settings.timeBy === 'task' ? 'task' : 'project');
 
-/** The parts for the project on screen. */
+/** The tasks for the project on screen. */
 const projectTasks = () => openTasks().filter((t) => t.projectId === (currentProject()?.id ?? null));
 const namedParts = () => projectTasks().filter((t) => t.name);
 const listedParts = namedParts;
 const clientTasks = projectTasks; // the mini window shows the same list
 
-/** Adds a part (newest at the bottom, in the order you work). An empty name = the whole project. */
+/** Adds a task under the project (in the order you add them). An empty name = the main branch. */
 function addTask(name, projectId, extra = false) {
   const p = project(projectId) || project(defaultProjectId());
   const t = { id: uid(), name: name || '', projectId: p?.id || null, extra, done: false, archived: false, createdAt: Date.now() };
   data.tasks.push(t);
-  if (!isRunning()) data.current.taskId = t.id;
   return t;
 }
-/** The "whole project" timer for the project on screen (made the first time you press Start). */
+/** The main branch for the project on screen (the project itself). */
 function wholeTask() {
   const pid = currentProject()?.id || defaultProjectId();
   return projectTasks().find((t) => !t.name && t.projectId === pid) || addTask('', pid);
 }
+/** What Start times: the main branch (By project), or the chosen task (By task). */
 function ensureTask() {
   const t = currentTask();
-  if (t && !t.done && !t.archived) return t;
-  const name = $('#taskInput').value.trim();
-  return name ? addTask(name) : wholeTask();
+  if (t && !t.done && !t.archived && t.projectId === currentProject()?.id) return t;
+  if (timeBy() === 'task') {
+    const first = namedParts()[0];
+    if (first) return first;
+  }
+  return wholeTask();
 }
 
-/** Saves timed minutes as a draft on the part: added to today's draft for that part, or a new one. */
+/** Saves time as a draft on a branch: added to today's draft for it, or a new one. */
 function logTime(t, ms, start = Date.now() - ms) {
   if (!t || ms < 1000) return;
   const day = new Date(start); day.setHours(0, 0, 0, 0);
@@ -293,93 +297,91 @@ function logTime(t, ms, start = Date.now() - ms) {
       start, durationMs: ms, notes: '', billed: false, draft: true, refs: [...(t.refs || [])], links: [...(t.links || [])] });
   }
 }
-
-/** "Log it": moves a part's timed minutes into Time logged. Returns the rows it logged. */
-function logTask(id) {
-  const t = task(id);
-  if (!t) return [];
-  if (t.id === data.current.taskId && isRunning()) {
-    logTime(t, Date.now() - data.current.startedAt, data.current.startedAt);
-    data.current.startedAt = null;
-  }
-  const rows = data.entries.filter((e) => e.taskId === t.id && e.draft);
-  rows.forEach((e) => { e.draft = false; });
-  return rows;
-}
-let tagging = []; // rows just logged as "General work", waiting for a quick tag
-function logCurrent() {
+/** Drops the stopwatch onto its branch. Keeps running if it was running. */
+function commitSession() {
   const t = currentTask();
-  if (!t) return;
-  const rows = logTask(t.id);
-  const ms = rows.reduce((a, e) => a + e.durationMs, 0);
-  if (t.name) { t.done = true; data.current.taskId = null; tagging = []; }
-  else tagging = rows.map((e) => e.id);
-  $('#tagSaved').textContent = ms ? `${short(ms)} saved to Time logged.` : '';
-  save(); renderAll();
-  if (t.name) $('#timerHint').textContent = ms ? `${short(ms)} of ${t.name} saved to Time logged.` : '';
-}
-/** Tag time you just logged as General work with what you actually did. */
-function tagLogged(name) {
-  const p = project(data.entries.find((e) => e.id === tagging[0])?.projectId);
-  if (!p) return;
-  let t = data.tasks.find((x) => x.projectId === p.id && x.name.toLowerCase() === name.toLowerCase() && !x.archived);
-  if (!t) { t = { id: uid(), name, projectId: p.id, extra: false, done: true, archived: false, createdAt: Date.now() }; data.tasks.push(t); }
-  data.entries.forEach((e) => { if (tagging.includes(e.id)) { e.task = t.name; e.taskId = t.id; } });
-  tagging = [];
-  save(); renderAll();
-  $('#timerHint').textContent = `Tagged as ${t.name}.`;
+  const ms = elapsed();
+  if (t && ms >= 1000) logTime(t, ms, Date.now() - ms);
+  data.current.sessionMs = 0;
+  if (isRunning()) data.current.startedAt = Date.now();
+  return ms;
 }
 
 function play() {
   if (isRunning()) return pause();
-  if (!currentClient()) { newClient(); $('#timerHint').textContent = 'Timing started. Give your client a name above.'; }
+  if (!currentClient()) newClient();
   const t = ensureTask();
   data.current.taskId = t.id;
   data.current.startedAt = Date.now();
-  $('#awayMsg').textContent = ''; tagging = [];
+  $('#awayMsg').textContent = '';
   save(); renderAll();
 }
 function pause() {
   if (!isRunning()) return;
-  logTime(currentTask(), Date.now() - data.current.startedAt, data.current.startedAt);
+  data.current.sessionMs = (data.current.sessionMs || 0) + Date.now() - data.current.startedAt;
   data.current.startedAt = null;
   save(); renderAll();
-  $('#timerHint').textContent = 'Paused. Press "Log it" when you\'re done, or Resume to keep going.';
+  $('#timerHint').textContent = 'Paused. Resume, or press "Add to project" to put this time in your breakdown.';
 }
-/** Switch parts in one go: the time so far is saved, and the new part starts if the timer was running. */
+/** "Add to project": the stopwatch's time goes onto its branch, and the stopwatch starts again from zero. */
+function addToProject() {
+  const t = currentTask();
+  if (isRunning()) pause();
+  const ms = commitSession();
+  save(); renderAll();
+  if (ms >= 1000) $('#timerHint').textContent = `Added ${short(ms)} to ${partName(t)}. Tick it and press Log when it's final.`;
+}
+/** Switch branches in one go: the time so far is added to the old one, and the new one starts if the timer was running. */
 function switchToTask(id, { start = false } = {}) {
   const wasRunning = isRunning();
-  if (id !== data.current.taskId && wasRunning) pause();
+  if (id !== data.current.taskId) commitSession();
   data.current.taskId = id;
+  const t = task(id);
+  data.settings.timeBy = t && t.name ? 'task' : 'project';
   if ((start || wasRunning) && !isRunning()) play(); else { save(); renderAll(); }
 }
-/** Starts timing a part by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
+/** Starts timing a task by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
 function timePart(name) {
   const t = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
   switchToTask(t.id, { start: true });
 }
-/** Tick = this part is finished. Its time is already in the time log. */
-function finishTask(id) {
-  const t = task(id);
-  if (!t) return;
-  logTask(t.id);
-  t.done = true;
-  if (data.current.taskId === t.id) data.current.taskId = null;
-  save(); renderAll();
-}
 
-/* "I stepped away": take minutes off the running stretch, or off the last time logged for this part. */
+/* --- Log: ticked branches (or everything) move to Time logged --- */
+const ticked = new Set();
+function logBranches(ids) {
+  let ms = 0, n = 0;
+  for (const id of ids) {
+    const t = task(id);
+    if (!t) continue;
+    if (t.id === data.current.taskId) { if (isRunning()) pause(); commitSession(); }
+    const rows = data.entries.filter((e) => e.taskId === t.id && e.draft);
+    rows.forEach((e) => { e.draft = false; ms += e.durationMs; });
+    if (t.name) { t.done = true; n++; if (data.current.taskId === t.id) data.current.taskId = null; }
+    ticked.delete(id);
+  }
+  save(); renderAll();
+  $('#logHint').textContent = ms ? `${short(ms)} moved to Time logged.` : n ? 'Ticked off.' : 'Nothing to log yet.';
+}
+function finishTask(id) { logBranches([id]); }
+$('#logSelectedBtn').addEventListener('click', () => {
+  const all = projectTasks();
+  const ids = ticked.size ? [...ticked] : all.filter((t) => taskMs(t) > 0).map((t) => t.id);
+  if (!ticked.size && !ids.length) { $('#logHint').textContent = 'Nothing to log yet. Time a task first.'; return; }
+  logBranches(ids);
+});
+
+/* "I stepped away": take minutes off the stopwatch, then off the branch's draft time. */
 function takeAway(mins) {
   let left = Math.round(mins * 60000);
   const t = currentTask();
   if (!t || left <= 0) return 0;
   if (isRunning()) {
-    const run = Date.now() - data.current.startedAt;
-    const cut = Math.min(run, left);
+    const cut = Math.min(Date.now() - data.current.startedAt, left);
     data.current.startedAt += cut; left -= cut;
   }
-  const rows = data.entries.filter((e) => e.taskId === t.id && !e.billed).sort((a, b) => b.start - a.start);
-  for (const e of rows) {
+  const cutS = Math.min(data.current.sessionMs || 0, left);
+  data.current.sessionMs = (data.current.sessionMs || 0) - cutS; left -= cutS;
+  for (const e of data.entries.filter((x) => x.taskId === t.id && x.draft).sort((a, b) => b.start - a.start)) {
     if (left <= 0) break;
     const cut = Math.min(e.durationMs, left);
     e.durationMs -= cut; left -= cut;
@@ -408,131 +410,171 @@ function renderTimer() {
   const ms = elapsed();
   $('#timeDisplay').textContent = clock(ms);
   const t = currentTask();
-  if (t) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
+  if (t && document.activeElement?.dataset?.timeEdit !== t.id) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
   document.title = isRunning() ? `${clock(ms)} · ${partName(t)}` : 'Designtime';
   renderMini();
 }
 function renderTimerControls() {
   const t = currentTask();
   const running = isRunning();
-  if (document.activeElement !== $('#taskInput')) $('#taskInput').value = t ? t.name : '';
+  const p = currentProject();
+  const input = $('#taskInput');
+  if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
+  input.placeholder = timeBy() === 'project' ? (p ? `${p.name} (main branch)` : 'Pick a project above') : 'Type a task name';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
+  $('#addToProjectBtn').hidden = !hasTimer();
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
   dot.className = 'live-dot' + (running ? ' is-running' : '');
   dot.setAttribute('aria-label', state); dot.title = state;
+  for (const b of $$('[data-timeby]')) { const on = b.dataset.timeby === timeBy(); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); }
   const tp = project(t?.projectId);
-  const cp = currentProject();
-  if (running) $('#timerHint').textContent = tp && cp && tp.id !== cp.id ? `This timer is for ${tp.name} (${tp.client}).` : 'Taking a quick break? Leave it running and use "I stepped away" after.';
-  $('#logBtn').hidden = !hasTimer();
-  $('#taskInput').placeholder = 'Type what you\'re working on';
-  $('#awayBtn').hidden = !hasTimer();
-  renderTagBox();
+  if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : 'Taking a quick break? Leave it running and use "I stepped away" after.';
+  $('#awayBtn').hidden = !t || !(hasTimer() || draftMs(t) > 0);
   $('#rateNudge').hidden = !!data.settings.rateSet;
   renderRefs();
   renderTimer();
 }
+$('#addToProjectBtn').addEventListener('click', addToProject);
+for (const b of $$('[data-timeby]')) {
+  b.addEventListener('click', () => {
+    if (b.dataset.timeby === timeBy()) return;
+    if (b.dataset.timeby === 'project') return void switchToTask(wholeTask().id);
+    const first = namedParts()[0];
+    if (!first) {
+      data.settings.timeBy = 'task'; save(); renderAll();
+      $('#timerHint').textContent = 'Add a task in the Project Breakdown, then press its ▶.';
+      $('#newTaskInput').focus();
+      return;
+    }
+    switchToTask((currentTask()?.name ? currentTask() : first).id);
+  });
+}
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
   const t = currentTask();
-  if (t) renameTask(t, name); else if (name) addTask(name);
+  if (t && t.name && name) renameTask(t, name);
+  else if (name) { // typing a name while on the main branch makes it a task
+    const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
+    switchToTask(nt.id);
+  }
   save(); renderAll();
 });
 $('#taskInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
-/** Renaming a part renames its unbilled time too, so the invoice matches. */
+/** Renaming a task renames its unbilled time too, so the invoice matches. */
 function renameTask(t, name) {
   t.name = name;
   data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) e.task = name; });
 }
-
-$('#logBtn').addEventListener('click', logCurrent);
-function renderTagBox() {
-  tagging = tagging.filter((id) => data.entries.some((e) => e.id === id && !e.task));
-  $('#tagBox').hidden = !tagging.length;
-  if (!tagging.length) return;
-  const p = project(data.entries.find((e) => e.id === tagging[0]).projectId);
-  const names = [...new Set([...data.tasks.filter((x) => x.projectId === p?.id && x.name && !x.archived).map((x) => x.name), ...SUGGESTED_PARTS])];
-  $('#tagChips').innerHTML = names.map((n) => `<button type="button" class="chip" data-tag="${esc(n)}">${esc(n)}</button>`).join('');
+/** Typed a new time on a branch: its draft time becomes exactly that. */
+function setDraftTime(t, ms) {
+  if (t.id === data.current.taskId) { if (isRunning()) pause(); commitSession(); }
+  const rows = data.entries.filter((e) => e.taskId === t.id && e.draft);
+  const start = rows.length ? Math.min(...rows.map((e) => e.start)) : Date.now() - ms;
+  data.entries = data.entries.filter((e) => !(e.taskId === t.id && e.draft));
+  if (ms >= 1000) logTime(t, ms, start);
+  save(); renderAll();
 }
-$('#tagChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tag]'); if (b) tagLogged(b.dataset.tag); });
-$('#tagSkip').addEventListener('click', () => { tagging = []; renderTagBox(); });
 
-/* --- Parts list --- */
+/* --- Project Breakdown (a tree: the project, with tasks branching off it) --- */
 const SUGGESTED_PARTS = ['Sketches', 'First design', 'Revisions', 'Final files', 'Calls & emails'];
-function todoHtml(t) {
+function timeCellHtml(t) {
+  return `<button type="button" class="todo-time time-edit" data-time-for="${t.id}" data-todo-time="${t.id}"
+    aria-label="Edit time on ${esc(partName(t))}: ${short(taskMs(t))}" title="Edit time">${short(taskMs(t))}</button>`;
+}
+function branchHtml(t, isMain) {
   const on = t.id === data.current.taskId;
   const live = on && isRunning();
   const refs = (t.refs?.length || 0) + (t.links?.length || 0);
-  return `<li class="todo todo-sub ${on ? 'is-current' : ''}">
-    <input type="checkbox" class="todo-check" data-log="${t.id}" aria-label="Done: log ${esc(t.name)} to Time logged" title="Done: log it">
-    <button class="todo-main" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Time'} ${esc(partName(t))}">
+  return `<li class="todo ${isMain ? 'todo-parent' : 'todo-sub'} ${on ? 'is-current' : ''}">
+    <input type="checkbox" class="todo-check" data-tick="${t.id}" ${ticked.has(t.id) ? 'checked' : ''} aria-label="Select ${esc(partName(t))} to log" title="Select to log">
+    <span class="todo-main">
       <span class="todo-name">${esc(partName(t))}</span>
-      ${live ? '<span class="todo-live">Timing</span>' : ''}
-      ${t.extra ? '<span class="todo-extra">Extra</span>' : ''}
-    </button>
+      <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
+    </span>
     ${refs ? `<span class="todo-refs">${refs} ref${refs === 1 ? '' : 's'}</span>` : ''}
-    <span class="todo-time" data-todo-time="${t.id}">${short(taskMs(t))}</span>
+    ${timeCellHtml(t)}
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
-    <button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(partName(t))}">Edit</button>
-  </li>`;
-}
-/** The project itself sits on top; parts sit under it like subtasks. */
-function parentHtml() {
-  const p = currentProject();
-  if (!p) return '';
-  const t = projectTasks().find((x) => !x.name);
-  const on = t && t.id === data.current.taskId;
-  const live = on && isRunning();
-  return `<li class="todo todo-parent ${on ? 'is-current' : ''}">
-    <button class="todo-main" data-play-general aria-label="${live ? 'Pause' : 'Time'} general work on ${esc(p.name)}">
-      <span class="todo-name">${esc(p.name)}</span>
-      <span class="todo-meta">General work, not in a part${live ? ' · <span class="todo-live">Timing</span>' : ''}</span>
-    </button>
-    <span class="todo-time" ${t ? `data-todo-time="${t.id}"` : ''}>${short(taskMs(t))}</span>
-    <button class="todo-play ${live ? 'is-live' : ''}" data-play-general aria-label="${live ? 'Pause' : 'Start timing'} general work">${live ? '❚❚' : '▶'}</button>
+    ${isMain ? '<span class="todo-edit-spacer"></span>' : `<button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`}
   </li>`;
 }
 function renderTodos() {
-  const open = listedParts();
-  $('#todoList').innerHTML = parentHtml() + open.map(todoHtml).join('');
+  const p = currentProject();
+  if (!p) {
+    $('#todoList').innerHTML = '<li class="hint">Pick or add a client and project in Details, and it becomes your main branch here.</li>';
+  } else {
+    const main = projectTasks().find((x) => !x.name) || { id: '__main', name: '', projectId: p.id };
+    $('#todoList').innerHTML = branchHtml(main, true) + namedParts().map((t) => branchHtml(t, false)).join('');
+  }
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
   const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));
   $('#partSuggest').innerHTML = sugg.map((n) => `<button type="button" class="chip" data-suggest="${esc(n)}">+ ${esc(n)}</button>`).join('');
-  $('#partSuggest').hidden = !sugg.length;
+  $('#partSuggest').hidden = !sugg.length || !p;
+  $('.tree-add').hidden = !p;
+  const withTime = projectTasks().filter((t) => taskMs(t) > 0);
+  const btn = $('#logSelectedBtn');
+  btn.textContent = ticked.size ? `Log ${ticked.size} ticked` : `Log everything${withTime.length ? ` (${short(withTime.reduce((a, t) => a + taskMs(t), 0))})` : ''}`;
+  btn.disabled = !ticked.size && !withTime.length;
 }
+/** The main branch may not exist yet (no time on it): make it when it's first used. */
+const realId = (id) => (id === '__main' ? wholeTask().id : id);
 $('#partSuggest').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-suggest]');
   if (!b) return;
   addTask(b.dataset.suggest);
   save(); renderAll();
 });
-$('#newTaskForm').addEventListener('submit', (ev) => {
-  ev.preventDefault();
+function addFromInput(start) {
   const input = $('#newTaskInput');
-  if (!input.value.trim()) return;
-  addTask(input.value.trim());
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  const t = addTask(name);
   input.value = '';
-  save(); renderAll(); input.focus();
-});
+  if (start) switchToTask(t.id, { start: true }); else { save(); renderAll(); input.focus(); }
+}
+$('#newTaskForm').addEventListener('submit', (ev) => { ev.preventDefault(); addFromInput(false); });
+$('#newTaskPlay').addEventListener('click', () => addFromInput(true));
 $('#todoArea').addEventListener('click', (ev) => {
-  if (ev.target.closest('[data-play-general]')) {
-    const g = wholeTask();
-    if (g.id === data.current.taskId && isRunning()) pause(); else switchToTask(g.id, { start: true });
-    return;
-  }
   const playBtn = ev.target.closest('[data-play]');
   if (playBtn) {
-    if (playBtn.dataset.play === data.current.taskId && isRunning()) pause();
-    else switchToTask(playBtn.dataset.play, { start: true });
+    const id = realId(playBtn.dataset.play);
+    if (id === data.current.taskId && isRunning()) pause();
+    else switchToTask(id, { start: true });
+    return;
+  }
+  const te = ev.target.closest('[data-time-for]');
+  if (te) {
+    const id = te.dataset.timeFor;
+    const t = id === '__main' ? null : task(id);
+    const cur = short(t ? taskMs(t) : 0);
+    te.outerHTML = `<input class="time-input" data-time-edit="${id}" value="${cur === '0m' ? '' : cur}" placeholder="1h 30m" aria-label="Time, like 1h 30m or 45m">`;
+    const inp = $(`[data-time-edit="${id}"]`); inp.focus(); inp.select();
     return;
   }
   const ed = ev.target.closest('[data-edit-task]');
   if (ed) openTaskDialog(ed.dataset.editTask);
 });
+function finishTimeEdit(inp, keep) {
+  if (!inp.isConnected || inp.dataset.done) return;
+  inp.dataset.done = '1';
+  const ms = parseDuration(inp.value || '0m');
+  if (keep && ms !== null) setDraftTime(task(realId(inp.dataset.timeEdit)), ms); else renderAll();
+}
+$('#todoArea').addEventListener('keydown', (ev) => {
+  const inp = ev.target.closest('[data-time-edit]');
+  if (!inp) return;
+  if (ev.key === 'Enter') { ev.preventDefault(); finishTimeEdit(inp, true); }
+  if (ev.key === 'Escape') finishTimeEdit(inp, false);
+});
+$('#todoArea').addEventListener('focusout', (ev) => { const inp = ev.target.closest('[data-time-edit]'); if (inp) finishTimeEdit(inp, true); });
 $('#todoArea').addEventListener('change', (ev) => {
-  const box = ev.target.closest('[data-log]');
-  if (box && box.checked) finishTask(box.dataset.log);
+  const box = ev.target.closest('[data-tick]');
+  if (!box) return;
+  const id = realId(box.dataset.tick);
+  if (box.checked) ticked.add(id); else ticked.delete(id);
+  $('#logHint').textContent = '';
+  renderTodos();
 });
 
 /* --- Part dialog: rename, move to another project, mark as extra work, remove --- */
@@ -566,7 +608,7 @@ $('#taskForm').addEventListener('submit', (ev) => {
 $('#removeTaskBtn').addEventListener('click', () => {
   const t = task(editingTaskId);
   if (!t || !confirm(`Remove "${partName(t)}" from your parts? Its time stays in the time log.`)) return;
-  if (t.id === data.current.taskId && isRunning()) pause();
+  if (t.id === data.current.taskId) { if (isRunning()) pause(); commitSession(); }
   t.archived = true;
   if (data.current.taskId === t.id) data.current.taskId = null;
   $('#taskDialog').close(); save(); renderAll();
@@ -872,7 +914,7 @@ function defaultProjectId() {
 }
 
 function afterPick() {
-  if (!isRunning()) data.current.taskId = null; // a running timer keeps running
+  if (!isRunning()) { commitSession(); data.current.taskId = null; } // a running timer keeps running
   if (data.invoice && !data.invoice.edited) data.invoice = null;
   save(); renderAll();
 }
@@ -1617,8 +1659,8 @@ function renderMini() {
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = isRunning() ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
-  const general = projectTasks().find((x) => !x.name);
-  const list = [...(general && (taskMs(general) > 0 || general.id === data.current.taskId) ? [general] : []), ...listedParts()];
+  const general = currentProject() ? wholeTask() : null;
+  const list = [...(general ? [general] : []), ...listedParts()];
   $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'calls & emails');
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
@@ -1663,7 +1705,7 @@ document.addEventListener('keydown', (ev) => {
 
 function renderAll() {
   const ct = currentTask();
-  if (!isRunning() && (!ct || ct.done || ct.archived || ct.projectId !== currentProject()?.id)) data.current.taskId = null;
+  if (!hasTimer() && (!ct || ct.done || ct.archived || ct.projectId !== currentProject()?.id)) data.current.taskId = null;
   renderBars();
   renderTimerControls();
   renderTodos();
