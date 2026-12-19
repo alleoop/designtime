@@ -394,7 +394,12 @@ function renderTimerControls() {
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
   if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
-  $('#rateNudge').hidden = !!data.settings.rateSet;
+  const rs = data.settings.rateSet, noClients = !data.clients.length;
+  $('#rateNudge').hidden = rs && !noClients;
+  $('#rateNudgeText').textContent = rs
+    ? `Your hourly rate is ${moneyShort(+data.settings.defaultRate)}/h. Every new project starts with it.`
+    : "What's your rate? Work it out first, so every project starts with a rate you can defend.";
+  $('#rateNudgeBtn').textContent = rs ? 'Change my rate' : 'Work out your hourly rate';
   renderRefs();
   renderTimer();
 }

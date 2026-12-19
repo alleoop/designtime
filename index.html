@@ -9,6 +9,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -41,9 +43,10 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-   <!-- Shown until you've set your hourly rate once -->
+   <!-- Get started: shown until you've set a rate, and on a fresh start (no clients yet) -->
    <p id="rateNudge" class="rate-nudge" hidden>
-     New here? <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper">Work out your hourly rate</button> first, so every project starts with a rate you can defend.
+     <strong>Get started:</strong> <span id="rateNudgeText">What's your rate?</span>
+     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Work out your hourly rate</button>
    </p>
    <div class="col-left">
     <!-- Details: client and project in one box. Pick from the menu, press the arrow to see or edit them. -->
@@ -104,8 +107,8 @@
         <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
       </div>
       <div id="wholeWrap" class="whole-wrap">
-        <button type="button" id="wholeBtn" class="btn-link whole-btn">Just time the whole project</button>
-        <span class="hint">Break it down later, or don't.</span>
+        <button type="button" id="wholeBtn" class="rainbow-btn">Just time me for the whole project</button>
+        <span class="scribble"><span aria-hidden="true">↖</span> you can break down your process later</span>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Reference pictures: what you worked on, so you remember later -->
