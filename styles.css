@@ -581,3 +581,17 @@ li.client-card:hover { outline: none; }
 /* Greyed out until a client and project are chosen */
 .is-locked { opacity: 0.4; filter: grayscale(1); pointer-events: none; user-select: none; }
 .lock-hint { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-small); background: var(--accent-soft); font-weight: 600; }
+
+/* Now timing, "say it like a sentence" layout (alle's sketch) */
+.timer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.timer-meta { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: left; }
+.working-on { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 10px auto 4px; max-width: 420px; font-size: 18px; font-weight: 600; }
+.working-on > span { white-space: nowrap; }
+.working-on .task-input { flex: 1; min-width: 0; text-align: left; }
+.start-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 10px; }
+.start-row .controls { margin: 0; }
+.start-row .scribble { margin: 0; text-align: left; font-size: 1.15rem; max-width: 190px; }
+.rainbow-btn.btn-big { padding: 12px 26px; font-size: 1.05rem; }
+.refs-wrap > summary { display: block; margin-top: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-small); text-align: left; list-style: none; }
+.refs-wrap > summary::-webkit-details-marker { display: none; }
+@media (max-width: 560px) { .start-row { grid-template-columns: 1fr; justify-items: center; } .start-row > span:first-child { display: none; } .start-row .scribble { text-align: center; } }

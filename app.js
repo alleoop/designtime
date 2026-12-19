@@ -383,8 +383,11 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name ? t.name : '';
-  input.placeholder = t && !t.name && (hasTimer() || running) ? `${p ? p.name : 'Project'}: whole project` : 'What are you working on?';
-  $('#wholeWrap').hidden = running || (t && !t.name && hasTimer());
+  input.placeholder = t && !t.name && (hasTimer() || running) ? 'the whole project' : 'a task (optional)';
+  $('#blankNote').hidden = hasTimer();
+  $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const tp0 = project(t?.projectId) || p;
+  $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
   $('#newTaskBtn').hidden = !hasTimer() || running;
   $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
@@ -404,17 +407,11 @@ function renderTimerControls() {
   renderTimer();
 }
 $('#newTaskBtn').addEventListener('click', startNewTask);
-// "Just time the whole project": no task name needed
-$('#wholeBtn').addEventListener('click', () => {
-  $('#taskInput').value = '';
-  const w = wholeTask();
-  if (data.current.taskId !== w.id) switchToTask(w.id, { start: true });
-  else if (!isRunning()) play();
-});
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
   const t = currentTask();
-  if (t && t.name && name) renameTask(t, name);
+  if (!name && t && t.name && !hasTimer()) data.current.taskId = null; // cleared: Start times the whole project
+  else if (t && t.name && name) renameTask(t, name);
   else if (name) { // typing a name picks that task (and moves a running timer to it)
     const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
     switchToTask(nt.id);

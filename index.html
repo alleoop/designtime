@@ -92,29 +92,30 @@
      <p id="lockHint" class="lock-hint" hidden>👆 Add a client and a project to start timing.</p>
     </section>
     <section class="timer-card" aria-labelledby="activeTaskHeading">
-      <h2 id="activeTaskHeading" class="box-title">Now timing</h2>
-      <div class="card-top">
-        <span></span>
-        <label class="visually-hidden" for="taskInput">Task name</label>
-        <input id="taskInput" class="task-input" type="text" placeholder="What are you working on?" maxlength="120">
+      <!-- Top: today's date and the project you're timing, Edit + live dot on the right -->
+      <div class="timer-head">
+        <h2 id="activeTaskHeading" class="timer-meta"><span id="timerDate"></span> <span aria-hidden="true">·</span> <span id="timerProject">Project</span></h2>
         <div class="card-top-right">
           <button id="editTaskBtn" class="btn-link">Edit</button>
           <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
         </div>
       </div>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-      <div class="controls">
-        <button id="playBtn" class="btn btn-primary btn-big">▶ Start</button>
-        <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
-      </div>
-      <div id="wholeWrap" class="whole-wrap">
-        <button type="button" id="wholeBtn" class="rainbow-btn">Just time me for the whole project</button>
-        <span class="scribble"><span aria-hidden="true">↖</span> you can break down your process later</span>
+      <!-- Say it like a sentence. Leave it blank to time the whole project. -->
+      <label class="working-on" for="taskInput"><span>I'm working on</span>
+        <input id="taskInput" class="task-input" type="text" placeholder="a task (optional)" maxlength="120" autocomplete="off"></label>
+      <div class="start-row">
+        <span></span>
+        <div class="controls">
+          <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
+          <button id="newTaskBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Start a new task</button>
+        </div>
+        <p id="blankNote" class="scribble"><span aria-hidden="true">↖</span> No tasks, just whole project? Leave this blank. You can add it later!</p>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Reference pictures: what you worked on, so you remember later -->
       <details id="refsWrap" class="refs-wrap">
-      <summary><span aria-hidden="true">📎</span> Attachments (optional): files and links</summary>
+      <summary><span aria-hidden="true">📎</span> Add attachments</summary>
       <div id="refsBox" class="refs">
         <div class="refs-head">
           <span class="box-title">Attachments</span>
