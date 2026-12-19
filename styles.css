@@ -558,3 +558,7 @@ li.client-card:hover { outline: none; }
 .pick-box.is-disabled { opacity: 0.45; }
 .pick-box.is-disabled select { cursor: not-allowed; }
 #refDialog { width: min(520px, 92vw); }
+
+.file-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); font: inherit; font-size: 0.8rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-chip:hover { border-color: var(--accent); }
+.file-view { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; }

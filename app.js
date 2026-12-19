@@ -40,6 +40,7 @@ function defaultData() {
     entries: [],
     current: { taskId: null, startedAt: null },
     invoice: null,
+    files: {}, // attachment names and kinds (the files themselves are in the browser's file storage)
     settings: { bizName: '', bizEmail: '', bizContact: '', currency: 'CAD', defaultRate: 50, rateSet: false,
       rateIn: { income: 45000, costs: 5000, weeks: 46, hoursPerWeek: 35, billablePct: 60 },
       rounding: 6, taxOn: false, taxNumber: '', taxLabel: 'HST', taxPct: 13, dueDays: 14, invoiceNotes: '',
@@ -310,7 +311,6 @@ function play() {
   const t = ensureTask();
   data.current.taskId = t.id;
   data.current.startedAt = Date.now();
-  $('#awayMsg').textContent = '';
   save(); renderAll();
 }
 function pause() {
@@ -368,41 +368,6 @@ $('#logSelectedBtn').addEventListener('click', () => {
   logBranches(ids);
 });
 
-/* "I stepped away": take minutes off the stopwatch, then off the branch's draft time. */
-function takeAway(mins) {
-  let left = Math.round(mins * 60000);
-  const t = currentTask();
-  if (!t || left <= 0) return 0;
-  if (isRunning()) {
-    const cut = Math.min(Date.now() - data.current.startedAt, left);
-    data.current.startedAt += cut; left -= cut;
-  }
-  const cutS = Math.min(data.current.sessionMs || 0, left);
-  data.current.sessionMs = (data.current.sessionMs || 0) - cutS; left -= cutS;
-  for (const e of data.entries.filter((x) => x.taskId === t.id && x.draft).sort((a, b) => b.start - a.start)) {
-    if (left <= 0) break;
-    const cut = Math.min(e.durationMs, left);
-    e.durationMs -= cut; left -= cut;
-  }
-  data.entries = data.entries.filter((e) => e.durationMs > 0);
-  save(); renderAll();
-  return Math.round(mins * 60000) - left;
-}
-$('#awayBtn').addEventListener('click', () => {
-  const f = $('#awayForm');
-  f.hidden = !f.hidden;
-  $('#awayBtn').setAttribute('aria-expanded', !f.hidden);
-  if (!f.hidden) $('#awayMins').select();
-});
-$('#awayCancel').addEventListener('click', () => { $('#awayForm').hidden = true; $('#awayBtn').setAttribute('aria-expanded', 'false'); });
-$('#awayForm').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  const name = partName(currentTask());
-  const took = takeAway(+$('#awayMins').value || 0);
-  $('#awayForm').hidden = true; $('#awayBtn').setAttribute('aria-expanded', 'false');
-  $('#awayMsg').textContent = took ? `Took ${short(took)} off ${name}.` : 'Nothing to take off yet.';
-});
-
 /* --- Now timing box --- */
 function renderTimer() {
   const ms = elapsed();
@@ -428,8 +393,7 @@ function renderTimerControls() {
   dot.className = 'live-dot' + (running ? ' is-running' : '');
   dot.setAttribute('aria-label', state); dot.title = state;
   const tp = project(t?.projectId);
-  if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : 'Taking a quick break? Leave it running and use "I stepped away" after.';
-  $('#awayBtn').hidden = !t || !(hasTimer() || draftMs(t) > 0);
+  if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
   $('#rateNudge').hidden = !!data.settings.rateSet;
   renderRefs();
   renderTimer();
@@ -469,7 +433,7 @@ function setDraftTime(t, ms) {
 }
 
 /* --- Project Breakdown (a tree: the project, with tasks branching off it) --- */
-const SUGGESTED_PARTS = ['Sketches', 'First design', 'Revisions', 'Final files', 'Calls & emails'];
+const SUGGESTED_PARTS = ['Sketches', 'First design', 'Revisions', 'Final files', 'Admin (meetings & consultations)'];
 function timeCellHtml(t) {
   return `<button type="button" class="todo-time time-edit" data-time-for="${t.id}" data-todo-time="${t.id}"
     aria-label="Edit time on ${esc(partName(t))}: ${short(taskMs(t))}" title="Edit time">${short(taskMs(t))}</button>`;
@@ -483,7 +447,7 @@ function branchHtml(t, isMain) {
     <span class="todo-main">
       <span class="todo-name">${esc(partName(t))}</span>
       <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
-      ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}">${refs ? `${refs} reference${refs === 1 ? '' : 's'} · add more` : '+ Add reference'}</button>`}
+      ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}" aria-label="Attachments for ${esc(t.name)}: ${refs}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>`}
     </span>
     ${timeCellHtml(t)}
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
@@ -658,18 +622,23 @@ async function shrinkImage(file) {
     return await new Promise((res) => cv.toBlob((b) => res(b || file), 'image/jpeg', 0.85));
   } catch { return file; }
 }
+/** Attach files to a task (any kind: images, PDFs, docs…). Pictures are shrunk so they don't fill up the computer. */
 async function addRefs(files) {
-  const imgs = [...files].filter((f) => f.type.startsWith('image/'));
-  if (!imgs.length) return;
+  const list = [...files];
+  if (!list.length) return;
   const t = ensureRefTask();
   t.refs = t.refs || [];
-  for (const f of imgs) {
+  data.files = data.files || {};
+  for (const f of list) {
     const id = uid();
-    await putRef(id, await shrinkImage(f));
+    const isImg = f.type.startsWith('image/');
+    await putRef(id, isImg ? await shrinkImage(f) : f);
+    data.files[id] = { name: f.name || (isImg ? 'Screenshot' : 'File'), type: isImg ? 'image' : (f.type || 'file') };
     t.refs.push(id);
   }
   save(); renderAll();
 }
+const fileMeta = (id) => (data.files || {})[id] || { name: 'Picture', type: 'image' }; // older attachments were all pictures
 /** Fills in <img data-ref-img="id"> pictures once they've loaded from storage. */
 function hydrateRefs(root = document) {
   $$('img[data-ref-img]', root).forEach(async (img) => {
@@ -679,8 +648,12 @@ function hydrateRefs(root = document) {
   });
 }
 function refThumbsHtml(ids, owner, label) {
-  return ids.map((id, i) => `<button type="button" class="ref-thumb" data-ref-open="${id}" data-ref-owner="${owner}"
-    aria-label="Open reference ${i + 1} for ${esc(label)}"><img data-ref-img="${id}" alt=""></button>`).join('');
+  return ids.map((id) => {
+    const m = fileMeta(id);
+    return m.type === 'image'
+      ? `<button type="button" class="ref-thumb" data-ref-open="${id}" data-ref-owner="${owner}" aria-label="Open ${esc(m.name)}, attached to ${esc(label)}"><img data-ref-img="${id}" alt=""></button>`
+      : `<button type="button" class="file-chip" data-ref-open="${id}" data-ref-owner="${owner}" aria-label="Open ${esc(m.name)}, attached to ${esc(label)}"><span aria-hidden="true">📄</span> ${esc(m.name)}</button>`;
+  }).join('');
 }
 /** Links: a web address with an optional name. Shown as the site name if there's no name. */
 function refLinksHtml(links, owner) {
@@ -697,7 +670,7 @@ const refTask = () => (refTargetId ? task(refTargetId) : currentTask());
 const ensureRefTask = () => (refTargetId ? task(refTargetId) : ensureTask());
 function openRefDialog(id) {
   refTargetId = id;
-  $('#refDialogTitle').textContent = `Reference for ${partName(task(id))}`;
+  $('#refDialogTitle').textContent = `Attachments for ${partName(task(id))}`;
   $('#refDialogBody').appendChild($('#refsBox'));
   renderRefs();
   $('#refDialog').showModal();
@@ -719,7 +692,7 @@ $('#refInput').addEventListener('change', async (ev) => { await addRefs(ev.targe
 // Paste a screenshot anywhere on the Timer page (when you're not typing in a box)
 document.addEventListener('paste', (ev) => {
   if (!$('#view-timer').classList.contains('is-active')) return;
-  const files = [...(ev.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  const files = [...(ev.clipboardData?.files || [])];
   if (!files.length) return;
   ev.preventDefault();
   addRefs(files);
@@ -753,11 +726,16 @@ document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-ref-open]');
   if (!b) return;
   viewing = { id: b.dataset.refOpen, owner: b.dataset.refOwner };
-  $('#refViewerImg').src = await refUrl(viewing.id);
+  const m = fileMeta(viewing.id);
+  const url = await refUrl(viewing.id);
+  $('#refViewerImg').hidden = m.type !== 'image';
+  $('#refViewerImg').src = m.type === 'image' ? url : '';
+  $('#refViewerName').textContent = m.name;
+  $('#refViewerOpen').href = url; $('#refViewerOpen').download = m.name;
   $('#refViewer').showModal();
 });
 $('#refRemoveBtn').addEventListener('click', () => {
-  if (!viewing || !confirm('Remove this reference picture?')) return;
+  if (!viewing || !confirm(`Remove ${fileMeta(viewing.id).name}?`)) return;
   const [kind, id] = viewing.owner.split(':');
   const holder = kind === 'task' ? task(id) : data.entries.find((e) => e.id === id);
   if (holder) holder.refs = (holder.refs || []).filter((x) => x !== viewing.id);
@@ -775,7 +753,7 @@ function renderEntries() {
   const list = loggedEntries().filter((e) => e.projectId === (cp?.id ?? null)).sort((a, b) => (b.start + b.durationMs) - (a.start + a.durationMs));
   const total = list.reduce((s, e) => s + e.durationMs, 0);
   const unbilled = list.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
-  $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not billed yet${unbilled && cp ? ' · ' + money(hours(unbilled) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}` : '';
+  $('#entriesTotals').textContent = list.length ? `${short(total)} logged · ${short(unbilled)} not yet invoiced${unbilled && cp ? ' · ' + money(hours(unbilled) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}` : '';
   $('#entriesEmpty').hidden = list.length > 0;
   $('#invoiceCta').hidden = !unbilled;
   $('#entriesList').innerHTML = list.map((e) => {
@@ -787,9 +765,9 @@ function renderEntries() {
       </button>
       <span class="entry-time">${short(e.durationMs)}</span>
       <button class="bill-toggle ${e.billed ? 'is-on' : ''}" role="switch" aria-checked="${e.billed}" data-bill="${e.id}"
-        aria-label="Billed: ${esc(name)}">
+        aria-label="Invoiced: ${esc(name)}">
         <span class="bill-track" aria-hidden="true"><span class="bill-knob"></span></span>
-        <span class="bill-text" aria-hidden="true">${e.billed ? 'Billed' : 'Unbilled'}</span>
+        <span class="bill-text" aria-hidden="true">${e.billed ? 'Invoiced' : 'Not yet invoiced'}</span>
       </button>
       ${e.refs?.length || e.links?.length ? `<div class="entry-refs">${refThumbsHtml(e.refs || [], `entry:${e.id}`, name)}${refLinksHtml(e.links || [], false)}</div>` : ''}
     </li>`;
@@ -1115,7 +1093,7 @@ function clientProjectsHtml(x) {
         <button class="btn-link" data-edit-project="${p.id}">Edit rate</button>
         ${!x.archived && !p.archived ? `<button class="btn-small" data-work-project="${p.id}">Start working</button>` : ''}
       </div>
-      <span class="entry-meta">${esc(billingText(p))} · ${short(ms)} tracked${unbilled ? ` · ${short(unbilled)} not billed yet` : ''}</span>
+      <span class="entry-meta">${esc(billingText(p))} · ${short(ms)} tracked${unbilled ? ` · ${short(unbilled)} not yet invoiced` : ''}</span>
       ${p.brief ? `<p class="brief">${esc(p.brief)}</p>` : ''}
       ${links.length ? `<ul class="link-list">${links.map((l) => `<li><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a></li>`).join('')}</ul>` : ''}
       ${p.notes ? `<p class="entry-meta">${esc(p.notes)}</p>` : ''}
@@ -1136,7 +1114,7 @@ function clientCardHtml(x) {
     </button>
     <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
     <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
-    <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${unbilled ? short(unbilled) + ' not billed yet' : 'All billed'}</span>
+    <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${unbilled ? short(unbilled) + ' not yet invoiced' : 'All invoiced'}</span>
     ${open ? clientProjectsHtml(x) : ''}
     <span class="card-actions">
       ${x.archived
@@ -1480,7 +1458,7 @@ $('#printInvoiceBtn').addEventListener('click', () => {
   inv.sent = true;
   save(); renderAll();
   const ms = data.entries.filter((x) => ids.includes(x.id)).reduce((s2, x) => s2 + x.durationMs, 0);
-  $('#billedNoteText').textContent = ids.length ? `Done. ${short(ms)} for ${inv.client} is now marked as billed.` : 'Done.';
+  $('#billedNoteText').textContent = ids.length ? `Done. ${short(ms)} for ${inv.client} is now marked as invoiced.` : 'Done.';
   $('#billedNote').hidden = !ids.length && !flats.length;
 });
 $('#undoBilledBtn').addEventListener('click', () => {
@@ -1600,7 +1578,7 @@ $('#importInput').addEventListener('change', async (ev) => {
 });
 $('#exportCsvBtn').addEventListener('click', () => {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['Date', 'Client', 'Project', 'Part', 'Hours', 'Rate', 'Extra work', 'Billed', 'Notes'].join(',')];
+  const lines = [['Date', 'Client', 'Project', 'Part', 'Hours', 'Rate', 'Extra work', 'Invoiced', 'Notes'].join(',')];
   for (const e of loggedEntries()) {
     const p = project(e.projectId);
     lines.push([dateInputValue(e.start), p?.client, p?.name, e.task || 'General work', hours(e.durationMs).toFixed(2), rateOf(p), e.extra ? 'yes' : 'no', e.billed ? 'yes' : 'no', e.notes].map(q).join(','));
@@ -1643,7 +1621,7 @@ $('#popoutBtn').addEventListener('click', async () => {
   miniWin.document.body.appendChild($('#miniTemplate').content.cloneNode(true));
   const d = miniWin.document;
   $('[data-mini=play]', d).addEventListener('click', play);
-  $('[data-mini=calls]', d).addEventListener('click', () => timePart('Calls & emails'));
+  $('[data-mini=calls]', d).addEventListener('click', () => timePart('Admin (meetings & consultations)'));
   $('[data-mini=list]', d).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]');
     if (!b) return;
@@ -1675,7 +1653,7 @@ function renderMini() {
   playBtn.setAttribute('aria-label', isRunning() ? 'Pause timer' : 'Start timer');
   const general = currentProject() ? wholeTask() : null;
   const list = [...(general ? [general] : []), ...listedParts()];
-  $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'calls & emails');
+  $('[data-mini=calls]', d).hidden = list.some((x) => x.name.toLowerCase() === 'admin (meetings & consultations)');
   const key = JSON.stringify([list.map((x) => [x.id, x.name]), data.current.taskId, isRunning()]);
   if (key !== miniTabsKey) {
     miniTabsKey = key;

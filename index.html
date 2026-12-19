@@ -108,25 +108,14 @@
         <span class="hint">Break it down later, or don't.</span>
       </div>
       <p class="hint" id="timerHint" aria-live="polite"></p>
-      <!-- Forgiving: no need to stop for a break. Trim it off afterwards. -->
-      <div class="away-row">
-        <button type="button" id="awayBtn" class="btn-link" aria-expanded="false" aria-controls="awayForm">I stepped away</button>
-        <form id="awayForm" class="away-form" hidden>
-          <label>Minutes away <input id="awayMins" type="number" min="1" max="600" step="1" value="10"></label>
-          <button type="submit" class="btn-small">Take it off</button>
-          <button type="button" id="awayCancel" class="btn-link btn-link-muted">Cancel</button>
-        </form>
-        <p id="awayMsg" class="hint" role="status"></p>
-      </div>
-
       <!-- Reference pictures: what you worked on, so you remember later -->
       <details id="refsWrap" class="refs-wrap">
-      <summary>Reference (optional): screenshots and links</summary>
+      <summary><span aria-hidden="true">📎</span> Attachments (optional): files and links</summary>
       <div id="refsBox" class="refs">
         <div class="refs-head">
-          <span class="box-title">Reference</span>
-          <label class="btn-small refs-add">+ Add screenshot
-            <input type="file" id="refInput" accept="image/*" multiple class="visually-hidden"></label>
+          <span class="box-title">Attachments</span>
+          <label class="btn-small refs-add"><span aria-hidden="true">📎</span> Attach files
+            <input type="file" id="refInput" multiple class="visually-hidden"></label>
         </div>
         <div id="refList" class="ref-list"></div>
         <div id="refLinks" class="ref-links"></div>
@@ -135,7 +124,7 @@
           <input id="refLinkInput" type="text" maxlength="500" placeholder="Link (optional): Figma, Drive, a live page…" autocomplete="off">
           <button type="submit" class="btn-small">Add link</button>
         </form>
-        <p id="refEmpty" class="hint">Add a screenshot of what you're working on, paste one (Ctrl+V or ⌘V) or drop an image here.</p>
+        <p id="refEmpty" class="hint">Attach sketches, screenshots, PDFs or any file. You can also paste (Ctrl+V or ⌘V) or drop files here.</p>
       </div>
       </details>
     </section>
@@ -190,7 +179,7 @@
         <label>From <input type="date" id="invFrom"></label>
         <label>To <input type="date" id="invTo"></label>
       </div>
-      <p class="hint">Built from your unbilled time, at each project's rate. Your name, rounding, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
+      <p class="hint">Built from logged time you haven't invoiced yet, at each project's rate. Your name, rounding, tax and payment notes are in <button class="btn-link" data-view="settings">Settings</button>. Everything below can be edited before you send it.</p>
     </section>
 
     <!-- This block is what gets printed / saved as PDF. Every field is editable. -->
@@ -201,7 +190,7 @@
       <span class="spacer"></span>
       <button id="printInvoiceBtn" class="btn btn-primary">Save as PDF / Print</button>
     </div>
-    <p class="hint no-print">Saving or printing marks the unbilled time on it as billed, so it won't show up as unbilled next time.</p>
+    <p class="hint no-print">Saving or printing marks this time as invoiced, so you never charge for it twice.</p>
     <p id="billedNote" class="billed-note no-print" role="status" hidden>
       <span id="billedNoteText"></span>
       <button id="undoBilledBtn" class="btn-link">Undo</button>
@@ -332,7 +321,7 @@
       <label>Time spent <input type="text" name="duration" placeholder="20m, 1:30 or 1.5h" required></label>
       <label>Note for the client (optional) <textarea name="notes" rows="2" placeholder="Moved logo left after client feedback"></textarea></label>
       <label class="check extra-field"><input type="checkbox" name="extra"> Extra work beyond the agreed price (billed at the hourly rate)</label>
-      <label class="check"><input type="checkbox" name="billed"> Already billed</label>
+      <label class="check"><input type="checkbox" name="billed"> Already invoiced</label>
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="deleteEntryBtn">Delete</button>
         <span class="spacer"></span>
@@ -371,9 +360,10 @@
   </dialog>
 
   <!-- The floating mini timer is built from this template -->
-  <dialog id="refViewer" class="ref-viewer" aria-label="Reference picture">
+  <dialog id="refViewer" class="ref-viewer" aria-label="Attachment">
     <form method="dialog">
-      <img id="refViewerImg" alt="Reference picture">
+      <img id="refViewerImg" alt="">
+      <p class="file-view"><strong id="refViewerName"></strong> <a id="refViewerOpen" class="btn-small" href="#" target="_blank" rel="noopener">Open / download</a></p>
       <div class="dialog-actions">
         <button type="button" class="btn btn-danger" id="refRemoveBtn">Remove</button>
         <span class="spacer"></span>
@@ -399,7 +389,7 @@
         <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
       </div>
       <ul class="mini-list" data-mini="list" aria-label="Parts: press one to time it"></ul>
-      <button type="button" class="mini-quick" data-mini="calls">+ Calls &amp; emails</button>
+      <button type="button" class="mini-quick" data-mini="calls">+ Admin (meetings &amp; consultations)</button>
       <form class="mini-new" data-mini="newform">
         <label class="visually-hidden" for="miniNewName">Add a part</label>
         <input id="miniNewName" data-mini="newname" type="text" maxlength="120" placeholder="+ Add a part">
