@@ -600,13 +600,13 @@ function logBranches(ids) {
     ticked.delete(id);
   }
   save(); renderAll();
-  $('#logHint').textContent = ms ? `${short(ms)} moved to Time logged.` : n ? 'Ticked off.' : 'Nothing to log yet.';
+  $('#logHint').textContent = ms ? `${short(ms)} added to your invoice draft.` : n ? 'Ticked off.' : 'Nothing to add yet.';
 }
 function finishTask(id) { logBranches([id]); }
 $('#logSelectedBtn').addEventListener('click', () => {
   const all = projectTasks();
   const ids = ticked.size ? [...ticked] : all.filter((t) => taskMs(t) > 0).map((t) => t.id);
-  if (!ticked.size && !ids.length) { $('#logHint').textContent = 'Nothing to log yet. Time a task first.'; return; }
+  if (!ticked.size && !ids.length) { $('#logHint').textContent = 'Nothing to add yet. Time a task first.'; return; }
   logBranches(ids);
 });
 
@@ -732,7 +732,7 @@ function branchHtml(t, isMain) {
   const live = on && isRunning();
   const refs = (t.refs?.length || 0) + (t.links?.length || 0);
   return `<li class="todo ${isMain ? 'todo-parent' : 'todo-sub'} ${on ? 'is-current' : ''} ${t.unnamed ? 'is-unnamed' : ''}">
-    <input type="checkbox" class="todo-check" data-tick="${t.id}" ${ticked.has(t.id) ? 'checked' : ''} aria-label="Select ${esc(partName(t))} to log" title="Select to log">
+    <input type="checkbox" class="todo-check" data-tick="${t.id}" ${ticked.has(t.id) ? 'checked' : ''} aria-label="Select ${esc(partName(t))} to add to the invoice draft" title="Select to add to the invoice draft">
     <span class="todo-main">
       ${t.unnamed ? `<button type="button" class="todo-name todo-rename" data-edit-task="${t.id}" aria-label="Name this task">Unnamed task <span class="todo-needs">· needs a name</span></button>` : `<span class="todo-name">${esc(partName(t))}</span>`}
       <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
@@ -761,7 +761,7 @@ function renderTodos() {
   $('.tree-add').hidden = !p;
   const withTime = projectTasks().filter((t) => taskMs(t) > 0);
   const btn = $('#logSelectedBtn');
-  btn.textContent = ticked.size ? `Log ${ticked.size} ticked` : `Log everything${withTime.length ? ` (${short(withTime.reduce((a, t) => a + taskMs(t), 0))})` : ''}`;
+  btn.textContent = ticked.size ? `Add ${ticked.size} ticked to invoice draft` : `Add to invoice draft${withTime.length ? ` (${short(withTime.reduce((a, t) => a + taskMs(t), 0))})` : ''}`;
   btn.disabled = !ticked.size && !withTime.length;
 }
 /** The main branch may not exist yet (no time on it): make it when it's first used. */

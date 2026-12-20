@@ -44,7 +44,6 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-    <p class="wip-note">things are a bit wonky here still - wip~</p>
    <div class="col-left bare">
     <!-- Who it's for: client and project, as rows like the New project page -->
     <div id="pickRow" class="pick-rows" hidden>
@@ -149,25 +148,27 @@
       </div>
       <div class="log-row">
         <span id="logHint" class="hint"></span>
-        <button type="button" id="logSelectedBtn" class="btn btn-primary">Log</button>
+        <button type="button" id="logSelectedBtn" class="btn btn-primary">Add to invoice draft</button>
       </div>
 
       <div class="logged">
         <div class="section-head">
-          <h2 id="entriesHeading">Time logged</h2>
+          <h2 id="entriesHeading">Invoice draft</h2>
           <button id="addManualBtn" class="btn-small">+ Add time</button>
         </div>
+        <p class="draft-sub hint">Everything here goes on one invoice, so keep it to tasks from the same project and client.</p>
         <p class="totals" id="entriesTotals"></p>
         <ul id="entriesList" class="entries-list" aria-labelledby="entriesHeading"></ul>
         <details id="invoicedWrap" class="done-wrap" hidden>
           <summary>Already invoiced (<span id="invoicedCount">0</span>)</summary>
           <ul id="invoicedList" class="entries-list"></ul>
         </details>
-        <p id="entriesEmpty" class="empty">Nothing final yet. Tick tasks in the breakdown and press Log, and they land here.</p>
+        <p id="entriesEmpty" class="empty">Nothing in your invoice draft yet. Tick tasks in the breakdown and press Add to invoice draft.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
     </section>
    </div>
+    <p class="wip-note">things are a bit wonky here still - wip~</p>
   </main>
 
   <!-- ================= INVOICE VIEW ================= -->

@@ -1180,3 +1180,7 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .inv-new-client { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .inv-new-client[hidden] { display: none; }
 .inv-new-client input { flex: 1 1 220px; max-width: 360px; }
+.draft-sub { margin: 2px 0 6px; }
+.wip-note { position: static; transform: none; grid-column: 1 / -1; text-align: center; margin: 36px auto 18px; width: 100%; }
+#view-timer.is-active { position: relative; min-height: calc(100vh - 112px); padding-bottom: 64px; }
+.wip-note { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; width: auto; }
