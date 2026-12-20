@@ -8,9 +8,9 @@
 
 :root {
   /* Colours */
-  --accent: #7c3aed;          /* main purple: Start button, highlights */
-  --accent-soft: #ede9fe;     /* light purple backgrounds */
-  --bg: #f4f4f8;              /* page background */
+  --accent: #0369a1;          /* sky blue: links, highlights (dark enough to read on white) */
+  --accent-soft: #e0f2fe;     /* light sky backgrounds */
+  --bg: #f3f9ff;              /* page background: a pale sky */
   --surface: #ffffff;         /* cards */
   --text: #15151d;
   --muted: #6b6b7b;
@@ -23,7 +23,7 @@
   /* Shape */
   --radius: 18px;
   --radius-small: 10px;
-  --shadow: 0 8px 30px rgba(60, 40, 120, 0.10);
+  --shadow: 0 8px 30px rgba(14, 90, 140, 0.10);
 
   /* Type */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -659,3 +659,65 @@ input[type=tel], input[type=url] { border: 1px solid var(--line); border-radius:
 .project-card-brief { margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .project-card .card-actions { margin-top: 8px; display: flex; gap: 10px; align-items: center; }
 .card-projects-head { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+
+/* v41: bare, survey-style timer page. No boxes on the left: just the question, the answer, the button. */
+#view-timer .col-left.bare { position: static; padding: 8px 4px 40px; gap: 18px; }
+.context-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
+.context-line, .project-total { margin: 0; }
+.context-line .btn-link { margin-left: 6px; font-size: 0.9rem; }
+.project-total { font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.ask { display: block; margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.who-step { display: grid; gap: 14px; justify-items: start; padding-top: 24px; }
+.who-step .pick-box { background: transparent; box-shadow: none; padding: 0; width: 100%; }
+.who-step .pick-box + .pick-box { border: 0; }
+.timer-step { display: grid; gap: 14px; padding-top: 24px; text-align: left; }
+.ask-input { width: 100%; box-sizing: border-box; font: inherit; font-size: clamp(1.3rem, 2.4vw, 1.7rem); padding: 6px 0;
+  border: 0 !important; border-bottom: 2px solid var(--line) !important; border-radius: 0 !important; background: transparent !important; color: var(--text); }
+.ask-input:focus { outline: none; border-bottom-color: var(--accent) !important; }
+.timer-step.is-on .ask { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0; }
+.timer-step.is-on .ask-input { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; border-bottom-color: transparent !important; }
+.timer-step.is-on .ask-input:hover, .timer-step.is-on .ask-input:focus { border-bottom-color: var(--accent) !important; }
+.timer-step .time-display { text-align: left; font-size: clamp(56px, 8vw, 88px); margin: 0; }
+.timer-step .controls { justify-content: flex-start; display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 0; }
+.reset-row { margin: 0; }
+.timer-step .hint { margin: 0; }
+.done-so-far h3 { margin: 10px 0 8px; font-size: 1rem; }
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.done-row.is-unnamed .done-name { color: #92400e; }
+.done-name { flex: 1; min-width: 0; font-weight: 600; }
+.done-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+#timerStep { position: relative; overflow: hidden; }
+#timerStep::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, #f9d423 20%, #4ade80 40%, #38bdf8 60%, #a78bfa 80%, transparent); mix-blend-mode: multiply; }
+@media (prefers-reduced-motion: reduce) { #timerStep::after { transform: none; background: var(--accent-soft); mix-blend-mode: normal; } }
+/* Right column: Project Breakdown without the heavy card */
+#view-timer .todo-panel { background: transparent; box-shadow: none; padding: 8px 0 0 24px; border-left: 1px solid var(--line); border-radius: 0; }
+@media (max-width: 899px) { #view-timer .todo-panel { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 18px; } }
+#view-invoice .rate-nudge { margin: 0 0 14px; }
+/* Mini window: small and timer-only */
+.mini-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
+.mini-proj { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.mini-ask { display: grid; gap: 8px; text-align: left; }
+.mini-ask label { font-weight: 700; font-size: 1rem; color: var(--text); }
+.mini-ask input { font: inherit; padding: 6px 0; border: 0; border-bottom: 2px solid var(--line); background: transparent; border-radius: 0; }
+.mini-ask input:focus { outline: none; border-bottom-color: var(--accent); }
+.mini-ask .btn { justify-content: center; }
+
+/* v42: "in the clouds". Soft sky behind the timer, the breakdown only appears to review */
+#view-timer.is-active { background:
+    radial-gradient(60% 40% at 15% 10%, rgba(255,255,255,.95), transparent 70%),
+    radial-gradient(50% 35% at 85% 25%, rgba(255,255,255,.85), transparent 70%),
+    radial-gradient(70% 45% at 50% 95%, rgba(255,255,255,.9), transparent 70%),
+    linear-gradient(180deg, #dbeefe 0%, #eef7ff 55%, #f8fcff 100%);
+  border-radius: var(--radius); padding: 8px 28px 28px; min-height: calc(100vh - 110px); }
+#view-timer.is-solo { grid-template-columns: minmax(0, 1fr) !important; }
+#view-timer.is-solo .col-right { display: none; }
+#view-timer.is-solo .col-left.bare { width: 100%; max-width: 640px; margin: 0 auto; padding-top: 6vh; }
+.col-right.slide-in { animation: slide-in .45s ease-out; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .col-right.slide-in { animation: fade-in .3s ease-out; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+#view-timer .todo-panel { border-left-color: rgba(3, 105, 161, .15); }
+.ask-input { border-bottom-color: rgba(3, 105, 161, .25) !important; }
+#timerStep .ask-input, .mini-ask input[type=text] { padding: 6px 0; }

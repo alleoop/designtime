@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Designtime</title>
   <meta name="description" content="A forgiving hourly time tracker for new creative freelancers: set your rate, time your work, send an invoice clients trust.">
-  <meta name="theme-color" content="#7c3aed">
+  <meta name="theme-color" content="#0369a1">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -44,15 +44,18 @@
   <!-- ================= TIMER VIEW ================= -->
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
-   <!-- Always visible for now: help for people who don't know what to charge yet -->
-   <p id="rateNudge" class="rate-nudge">
-     <span id="rateNudgeText"></span>
-     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Set it up here</button>
-   </p>
-   <div class="col-left">
-    <!-- Details: client and project in one box. Pick from the menu, press the arrow to see or edit them. -->
-    <section class="details-box" aria-labelledby="detailsHeading">
-     <h2 id="detailsHeading" class="box-title">Details</h2>
+   <div class="col-left bare">
+    <!-- Once you've picked: a small line with the date, who it's for, and Change -->
+    <div id="contextRow" class="context-row" hidden>
+      <p class="context-line"><span id="timerDate"></span> <span aria-hidden="true">·</span> <span id="ctxWho"></span>
+        <button type="button" id="changeWhoBtn" class="btn-link">Change</button>
+        <button type="button" id="newProjectLink" class="btn-link">+ New project</button></p>
+      <p class="project-total"><span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span> <span id="projectTotal"></span></p>
+    </div>
+
+    <!-- Step 1 (first time, or after Change): who is this for? -->
+    <section id="whoStep" class="who-step" aria-labelledby="whoHeading" hidden>
+      <h2 id="whoHeading" class="ask">Who is this for?</h2>
     <section class="pick-box" aria-label="Client">
       <div class="pick-head">
         <label for="clientSelect" class="pick-label">Client</label>
@@ -90,33 +93,26 @@
         <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
     </section>
+      <button type="button" id="whoDoneBtn" class="btn btn-big rainbow-btn">Continue</button>
     </section>
-    <section class="timer-card" aria-labelledby="activeTaskHeading">
-      <!-- Top: today's date and the project you're timing, Edit + live dot on the right -->
-      <div class="timer-head">
-        <h2 id="activeTaskHeading" class="timer-meta"><span id="timerDate"></span> <span aria-hidden="true">·</span> <span id="timerProject">Project</span></h2>
-        <div class="card-top-right">
-          <button id="resetBtn" class="btn-link" hidden>Reset</button>
-          <span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span>
-        </div>
-      </div>
-      <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
-      <!-- Progress bar: fills toward the next hour. Each "Mark a switch" adds a coloured chunk and starts a new task timer. -->
-      <div id="chunkWrap" class="chunk-wrap" hidden>
-        <div id="chunkBar" class="chunk-bar" role="img"></div>
-        <p id="projectTotal" class="chunk-legend"></p>
-      </div>
-      <!-- Optional: name it first if you like to plan. Leave it blank to just start. -->
-      <div class="working-on">
-        <label for="taskInput">I'm working on <span class="optional">(optional)</span></label>
-        <input id="taskInput" class="task-box" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
-      </div>
+
+    <!-- Step 2: what are you working on? Then the timer. -->
+    <section id="timerStep" class="timer-step" aria-label="Timer">
+      <label for="taskInput" id="askLabel" class="ask">What are you working on?</label>
+      <input id="taskInput" class="ask-input" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
+      <div id="timeDisplay" class="time-display" role="timer" hidden>00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
-        <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Mark a switch</button>
-        <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> Stop</button>
+        <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Switch task</button>
+        <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> End session</button>
       </div>
+      <p class="reset-row"><button id="resetBtn" class="btn-link" hidden>Reset</button></p>
       <p class="hint" id="timerHint" aria-live="polite"></p>
+      <!-- Only after a switch: what you've done this session -->
+      <section id="doneSoFar" class="done-so-far" hidden aria-labelledby="doneHeading">
+        <h3 id="doneHeading">Done so far</h3>
+        <ul id="doneList" class="done-list"></ul>
+      </section>
       <!-- Reference pictures: what you worked on, so you remember later -->
       <div id="refsWrap" hidden>
       <div id="refsBox" class="refs">
@@ -181,6 +177,11 @@
   <main id="view-invoice" class="view">
     <section class="panel no-print">
       <h2>Invoice builder</h2>
+      <!-- Rate setup lives here now: help for people who don't know what to charge yet -->
+   <p id="rateNudge" class="rate-nudge">
+     <span id="rateNudgeText"></span>
+     <button type="button" class="btn-link" data-view="settings" data-goto="rateHelper" id="rateNudgeBtn">Set it up here</button>
+   </p>
       <div class="form-grid">
         <label>Client <select id="invClient"></select></label>
         <label>Detail
@@ -320,12 +321,13 @@
 
   <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
     <form method="dialog" id="taskForm">
-      <h3 id="taskDialogTitle">Part</h3>
-      <label>Part name <input type="text" name="name" maxlength="120" placeholder="Sketches"></label>
+      <h3 id="taskDialogTitle">Task</h3>
+      <label>Task name <input type="text" name="name" maxlength="120" placeholder="Sketches"></label>
+      <label>Time spent (not logged yet) <input type="text" name="spent" maxlength="20" placeholder="1h 30m" autocomplete="off"></label>
       <label>Project <select name="projectId"></select></label>
       <label class="check extra-field"><input type="checkbox" name="extra"> Extra work beyond the agreed price (billed at the hourly rate)</label>
       <div class="dialog-actions">
-        <button type="button" class="btn btn-danger" id="removeTaskBtn">Remove part</button>
+        <button type="button" class="btn btn-danger" id="removeTaskBtn">Remove task</button>
         <span class="spacer"></span>
         <button value="cancel" class="btn" formnovalidate>Cancel</button>
         <button value="save" class="btn btn-primary">Save</button>
@@ -405,15 +407,25 @@
 
   <template id="miniTemplate">
     <div class="mini">
-      <div class="mini-task" data-mini="task" aria-live="polite"></div>
-      <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
-      <div class="chunk-bar" data-mini="bar" aria-hidden="true"></div>
-      <div class="mini-controls">
-        <button class="btn-round btn-primary" data-mini="play" aria-label="Start timer">▶</button>
-        <button class="btn-small" data-mini="mark" hidden><span aria-hidden="true">⇄</span> Mark a switch</button>
-        <button class="btn-small" data-mini="stop" hidden><span aria-hidden="true">■</span> Stop</button>
+      <div class="mini-top">
+        <span class="mini-proj" data-mini="proj"></span>
+        <button type="button" class="btn-link" data-mini="edit">Edit</button>
       </div>
-      <p class="hint mini-note" data-mini="note" aria-live="polite"></p>
+      <form class="mini-ask" data-mini="ask">
+        <label for="miniName">What are you working on?</label>
+        <input id="miniName" data-mini="name" type="text" maxlength="120" placeholder="Sketches" autocomplete="off">
+        <button class="btn btn-primary rainbow-btn">▶ Start</button>
+      </form>
+      <div data-mini="run">
+        <div class="mini-task" data-mini="task" aria-live="polite"></div>
+        <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
+        <div class="mini-controls">
+          <button class="btn-round btn-primary" data-mini="play" aria-label="Pause timer">❚❚</button>
+          <button class="btn-small" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
+          <button class="btn-small" data-mini="stop"><span aria-hidden="true">■</span> End</button>
+        </div>
+      </div>
+      <ul class="mini-list" data-mini="list" aria-label="Earlier tasks: tap one to time it again"></ul>
     </div>
   </template>
 

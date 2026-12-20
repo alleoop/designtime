@@ -292,7 +292,9 @@ function ensureTask() {
   const name = $('#taskInput').value.trim();
   if (name && !(t && t.name === name)) return projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
   if (t && !t.done && !t.archived && t.projectId === currentProject()?.id) return t;
-  return wholeTask();
+  const nt = addTask('Unnamed task', currentProject()?.id);
+  nt.unnamed = true;
+  return nt;
 }
 
 /** Saves time as a draft on a branch: added to today's draft for it, or a new one. */
@@ -364,7 +366,7 @@ function projectTotalMs() {
   return data.entries.filter((e) => e.projectId === pid).reduce((a, e) => a + e.durationMs, 0) + elapsed();
 }
 function swipe() {
-  const cards = [$('.timer-card'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
+  const cards = [$('#timerStep'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
   for (const c of cards) { c.classList.remove('is-swiping'); void c.offsetWidth; c.classList.add('is-swiping'); setTimeout(() => c.classList.remove('is-swiping'), 700); }
 }
 function markSwitch() {
@@ -378,7 +380,8 @@ function markSwitch() {
   nt.unnamed = true;
   data.current.taskId = nt.id;
   save(); renderAll(); swipe();
-  $('#timerHint').textContent = 'Switched! New task started. Give it a name now or later in the breakdown.';
+  const inp = $('#taskInput'); inp.value = ''; inp.focus();
+  $('#timerHint').textContent = 'New task started. Name it now, or later.';
 }
 function stopTimer() {
   if (isRunning()) pause();
@@ -417,17 +420,23 @@ function chunkBarHtml(chunks) {
   return chunks.map((ms, i) => `<span style="width:${(ms / scale) * 100}%;background:${CHUNK_COLORS[i % CHUNK_COLORS.length]}"></span>`).join('');
 }
 function renderChunks() {
-  const chunks = chunkList();
+  const t = currentTask();
   const show = hasTimer() || runChunks().length > 0;
-  $('#chunkWrap').hidden = !show;
   $('#resetBtn').hidden = !show;
-  if (!show) return;
-  const total = chunks.reduce((a, b) => a + b, 0);
-  const scaleH = Math.max(1, Math.ceil(total / 3600000));
-  $('#chunkBar').innerHTML = chunkBarHtml(chunks);
-  $('#chunkBar').setAttribute('aria-label', `${chunks.length} task${chunks.length === 1 ? '' : 's'} this run, ${short(total)} of ${scaleH} hour${scaleH === 1 ? '' : 's'}`);
-  $('#projectTotal').textContent = `Whole project so far: ${short(projectTotalMs())}`;
+  const pid = t?.projectId || currentProject()?.id;
+  $('#projectTotal').textContent = pid ? `Project total ${short(projectTotalMs())}` : '';
 }
+$('#whoDoneBtn').addEventListener('click', () => { if (!currentProject()) return; data.settings.whoDone = true; clientOpen = false; projectOpen = false; save(); renderAll(); $('#taskInput').focus(); });
+$('#changeWhoBtn').addEventListener('click', () => { data.settings.whoDone = false; save(); renderAll(); $('#clientSelect').focus(); });
+$('#newProjectLink').addEventListener('click', () => { data.settings.whoDone = false; save(); renderAll(); newProject(); });
+$('#doneList').addEventListener('click', (ev) => {
+  const pl = ev.target.closest('[data-play]');
+  if (pl) { switchToTask(pl.dataset.play, { start: true }); return; }
+  const rf = ev.target.closest('[data-ref-task]');
+  if (rf) { openRefDialog(rf.dataset.refTask); return; }
+  const ed = ev.target.closest('[data-edit-task]');
+  if (ed) openTaskDialog(ed.dataset.editTask);
+});
 $('#markBtn').addEventListener('click', markSwitch);
 $('#stopBtn').addEventListener('click', stopTimer);
 $('#resetBtn').addEventListener('click', resetTimer);
@@ -478,14 +487,33 @@ function renderTimerControls() {
   const p = currentProject();
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name && !t.unnamed ? t.name : '';
-  input.placeholder = t?.unnamed ? 'Unnamed task: what is it?' : t && !t.name && (hasTimer() || running) ? 'the whole project' : 'Sketches';
+  const on = hasTimer() || running;
+  input.placeholder = on ? 'What are you working on now?' : 'Sketches';
+  $('#askLabel').textContent = on ? 'Now working on' : 'What are you working on?';
+  $('#timerStep').classList.toggle('is-on', on);
+  $('#timeDisplay').hidden = !on;
+  // first time (or after Change): ask who it's for before anything else
+  const who = !p || !data.settings.whoDone;
+  $('#whoStep').hidden = !who;
+  $('#timerStep').hidden = who;
+  $('#contextRow').hidden = who;
+  $('#whoDoneBtn').disabled = !p;
   $('#timerDate').textContent = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const tp0 = project(t?.projectId) || p;
-  $('#timerProject').textContent = tp0 ? tp0.name : 'No project yet';
-  $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${hasTimer() ? 'Resume' : 'Start'}`;
+  $('#ctxWho').textContent = tp0 ? `${tp0.client} · ${tp0.name}` : '';
+  $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${on ? 'Resume' : 'Start'}`;
+  $('#playBtn').classList.toggle('rainbow-btn', !on);
+  $('#markBtn').classList.toggle('rainbow-btn', running);
   $('#markBtn').hidden = !running;
-  $('#stopBtn').hidden = !hasTimer();
-  $('.timer-card').classList.toggle('is-paused', hasTimer() && !running);
+  $('#stopBtn').hidden = !on;
+  renderDoneSoFar();
+  const pid = p?.id;
+  const review = runChunks().length > 0 || (!on && !!pid && data.entries.some((e) => e.projectId === pid));
+  const solo = who || !review;
+  const view = $('#view-timer');
+  if (view.classList.contains('is-solo') && !solo) { $('.col-right').classList.remove('slide-in'); void $('.col-right').offsetWidth; $('.col-right').classList.add('slide-in'); }
+  view.classList.toggle('is-solo', solo);
+  $('#timerStep').classList.toggle('is-paused', hasTimer() && !running);
   const dot = $('#liveDot');
   const state = running ? 'Timer running' : 'Timer stopped';
   dot.className = 'live-dot' + (running ? ' is-running' : '');
@@ -493,12 +521,33 @@ function renderTimerControls() {
   const tp = project(t?.projectId);
   if (running) $('#timerHint').textContent = tp && p && tp.id !== p.id ? `This timer is for ${tp.name} (${tp.client}).` : '';
   const r = moneyShort(+data.settings.defaultRate);
+  renderRateNudge();
+  renderRefs();
+  renderTimer();
+}
+function renderRateNudge() {
+  const r = moneyShort(+data.settings.defaultRate);
   $('#rateNudgeText').textContent = data.settings.rateSet
     ? `Your current default rate is ${r}/h. Every new project starts with it.`
     : `Let's set up your hourly default rate. Until you do, your current default is ${r}/h.`;
   $('#rateNudgeBtn').textContent = data.settings.rateSet ? 'Change it here' : 'Set it up here';
-  renderRefs();
-  renderTimer();
+}
+/** "Done so far": tasks you switched away from this session (only shows once you've switched). */
+function renderDoneSoFar() {
+  const seen = new Set();
+  const ids = runChunks().map((c) => c.taskId).reverse().filter((id) => id !== data.current.taskId && !seen.has(id) && seen.add(id));
+  const list = ids.map(task).filter((x) => x && !x.archived);
+  $('#doneSoFar').hidden = !list.length;
+  $('#doneList').innerHTML = list.map((x) => {
+    const refs = (x.refs?.length || 0) + (x.links?.length || 0);
+    return `<li class="done-row ${x.unnamed ? 'is-unnamed' : ''}">
+      <span class="done-name">${x.unnamed ? 'Unnamed task <span class="todo-needs">· needs a name</span>' : esc(x.name)}</span>
+      <span class="done-time">${short(taskMs(x))}</span>
+      <button type="button" class="ref-line" data-ref-task="${x.id}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>
+      <button type="button" class="btn-link" data-edit-task="${x.id}" aria-label="Edit ${esc(partName(x))}: name and time">Edit</button>
+      <button type="button" class="todo-play" data-play="${x.id}" aria-label="Time ${esc(partName(x))} again">▶</button>
+    </li>`;
+  }).join('');
 }
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
@@ -640,8 +689,10 @@ function openTaskDialog(id) {
   const t = task(id);
   const f = $('#taskForm');
   editingTaskId = id || null;
-  $('#taskDialogTitle').textContent = t ? 'Edit part' : 'New part';
-  f.name.value = t ? t.name : '';
+  $('#taskDialogTitle').textContent = t ? 'Edit task' : 'New task';
+  f.name.value = t ? (t.unnamed ? '' : t.name) : '';
+  f.spent.value = t && taskMs(t) >= 1000 ? short(taskMs(t)) : '';
+  f.spent.dataset.was = f.spent.value;
   f.projectId.innerHTML = projectOptions(t ? t.projectId : currentProject()?.id);
   f.extra.checked = !!t?.extra;
   toggleExtraField(f);
@@ -653,10 +704,12 @@ $('#taskForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
   const t = task(editingTaskId) || addTask(f.name.value.trim(), f.projectId.value);
-  renameTask(t, f.name.value.trim());
+  const newName = f.name.value.trim() || (t.unnamed ? 'Unnamed task' : t.name);
+  renameTask(t, newName);
   const extra = project(f.projectId.value)?.billing === 'flat' && f.extra.checked;
   t.projectId = f.projectId.value; t.extra = extra;
   data.entries.forEach((e) => { if (e.taskId === t.id && !e.billed) { e.projectId = t.projectId; e.extra = extra; } });
+  if (f.spent.value.trim() !== (f.spent.dataset.was || '')) setDraftTime(t, parseDuration(f.spent.value.trim() || '0m'));
   save(); renderAll();
 });
 $('#removeTaskBtn').addEventListener('click', () => {
@@ -1079,7 +1132,7 @@ function renderBars() {
   $('#projectInfo').hidden = !(projectOpen && p);
   // Nothing below Details works until a client and a project are chosen
   const locked = !p && !hasTimer();
-  for (const el of [$('.timer-card'), $('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
+  for (const el of [$('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
   const links = (p?.links || []).filter((l) => safeUrl(l.url));
@@ -1710,7 +1763,7 @@ function download(name, text, type) {
 }
 $('#eraseBtn').addEventListener('click', () => {
   if (!confirm('Erase all clients, projects, parts and logged time? Your name, rate and invoice settings stay. This can\'t be undone, so download a backup first if you might want it.')) return;
-  const settings = { ...data.settings, clientId: null, projectId: null };
+  const settings = { ...data.settings, clientId: null, projectId: null, whoDone: false };
   data = { ...defaultData(), settings };
   try { indexedDB.deleteDatabase(REF_DB); } catch { /* no pictures saved */ }
   refDbPromise = null; refUrls.clear();
@@ -1759,7 +1812,7 @@ let miniTabsKey = ''; // so the task buttons are only redrawn when something abo
 if ('documentPictureInPicture' in window) $('#popoutBtn').hidden = false;
 $('#popoutBtn').addEventListener('click', async () => {
   if (miniWin) { miniWin.close(); return; }
-  miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 340 });
+  miniWin = await documentPictureInPicture.requestWindow({ width: 280, height: 300 });
   miniTabsKey = '';
   for (const sheet of document.styleSheets) {
     try {
@@ -1775,6 +1828,18 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=play]', d).addEventListener('click', play);
   $('[data-mini=mark]', d).addEventListener('click', markSwitch);
   $('[data-mini=stop]', d).addEventListener('click', stopTimer);
+  $('[data-mini=edit]', d).addEventListener('click', () => { window.focus(); showView('timer'); });
+  $('[data-mini=ask]', d).addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!currentProject()) { window.focus(); return; }
+    $('#taskInput').value = $('[data-mini=name]', d).value.trim();
+    $('[data-mini=name]', d).value = '';
+    play();
+  });
+  $('[data-mini=list]', d).addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-task]');
+    if (b) switchToTask(b.dataset.task, { start: true });
+  });
   miniWin.addEventListener('pagehide', () => { miniWin = null; });
   renderMini();
 });
@@ -1782,20 +1847,27 @@ function renderMini() {
   if (!miniWin) return;
   const d = miniWin.document;
   const t = currentTask();
-  const p = t ? project(t.projectId) : null;
-  const cp = p || currentProject();
-  $('[data-mini=task]', d).innerHTML = `${esc(partName(t))}<small>${cp ? esc(cp.client) + ' · ' + esc(cp.name) : ''}</small>`;
+  const cp = project(t?.projectId) || currentProject();
+  const on = hasTimer() || isRunning();
+  $('[data-mini=proj]', d).textContent = cp ? `${cp.client} · ${cp.name}` : 'Pick a client in the main window';
+  $('[data-mini=ask]', d).hidden = on;
+  $('[data-mini=run]', d).hidden = !on;
+  $('[data-mini=task]', d).textContent = t ? partName(t) : '';
   $('[data-mini=time]', d).textContent = clock(elapsed());
   const running = isRunning();
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = running ? '❚❚' : '▶';
-  playBtn.setAttribute('aria-label', running ? 'Pause timer' : 'Start timer');
+  playBtn.setAttribute('aria-label', running ? 'Pause timer' : 'Resume timer');
   $('[data-mini=mark]', d).hidden = !running;
-  $('[data-mini=stop]', d).hidden = !hasTimer();
-  const chunks = chunkList();
-  $('[data-mini=bar]', d).hidden = !hasTimer() && !runChunks().length;
-  $('[data-mini=bar]', d).innerHTML = chunkBarHtml(chunks);
-  $('[data-mini=note]', d).textContent = hasTimer() || runChunks().length ? `Whole project so far: ${short(projectTotalMs())}` : 'Press ▶ to start. Mark a switch when you change gears.';
+  // earlier tasks on this project: tap to time again
+  const earlier = projectTasks().filter((x) => x.name && x.id !== data.current.taskId && data.entries.some((e) => e.taskId === x.id)).slice(-5).reverse();
+  const key = JSON.stringify(earlier.map((x) => [x.id, x.name]));
+  if (key !== miniTabsKey) {
+    miniTabsKey = key;
+    $('[data-mini=list]', d).innerHTML = earlier.map((x) => `<li><button class="mini-row" data-task="${x.id}" aria-label="Time ${esc(partName(x))} again">
+      <span class="mini-row-icon" aria-hidden="true">▶</span><span class="mini-row-name">${esc(partName(x))}</span><span class="mini-row-time" data-mini-time="${x.id}"></span></button></li>`).join('');
+  }
+  for (const x of earlier) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = short(taskMs(x)); }
 }
 
 /* ---------- 9. START-UP ---------- */
