@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=74">
+  <link rel="stylesheet" href="styles.css?v=75">
 </head>
 <body>
   <!--
@@ -130,7 +130,7 @@
 
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
-      <p class="pb-label"><span id="todoHeading">Project breakdown</span> <span id="buildBadge" class="build-badge" hidden>In progress</span></p>
+      <p class="pb-label"><span id="todoHeading">My session</span> <span id="buildBadge" class="build-badge" hidden>In progress</span></p>
       <p class="hint">You can plan your tasks in advance, or just press Start and switch as you go. Each task lands here as you time it. Tap ▶ on any task to time it.</p>
       <div id="todoArea">
         <ul id="todoList" class="todo-list tree"></ul>
@@ -162,7 +162,7 @@
           <summary>Already invoiced (<span id="invoicedCount">0</span>)</summary>
           <ul id="invoicedList" class="entries-list"></ul>
         </details>
-        <p id="entriesEmpty" class="empty">Nothing in your invoice draft yet. Tick tasks in the breakdown and press Add to invoice draft.</p>
+        <p id="entriesEmpty" class="empty">Nothing in your invoice draft yet. Tick tasks in My session and press Add to invoice draft.</p>
         <button id="invoiceCta" class="btn btn-primary btn-invoice" hidden>Build an invoice →</button>
       </div>
     </section>
@@ -569,6 +569,6 @@
     </div>
   </template>
 
-  <script src="app.js?v=74"></script>
+  <script src="app.js?v=75"></script>
 </body>
 </html>

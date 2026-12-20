@@ -354,7 +354,7 @@ function startNewTask() {
   save(); renderAll();
   const input = $('#taskInput');
   input.value = ''; input.focus();
-  $('#timerHint').textContent = `${ms >= 1000 ? `${short(ms)} on ${partName(t)} is in your breakdown. ` : ''}Name your next task, then press Start.`;
+  $('#timerHint').textContent = `${ms >= 1000 ? `${short(ms)} on ${partName(t)} is in My session. ` : ''}Name your next task, then press Start.`;
 }
 /** Switch branches in one go: the time so far is added to the old one, and the new one starts if the timer was running. */
 function switchToTask(id, { start = false } = {}) {
@@ -513,7 +513,7 @@ function stopTimer() {
   const ms = commitSession();
   data.current.taskId = null; data.current.run = [];
   save(); renderAll();
-  $('#timerHint').textContent = ms >= 1000 ? `Stopped. ${short(ms)} on ${partName(t)} is in your breakdown.` : '';
+  $('#timerHint').textContent = ms >= 1000 ? `Stopped. ${short(ms)} on ${partName(t)} is in My session.` : '';
 }
 document.addEventListener('click', (ev) => {
   if (!ev.target.closest('[data-open-who]')) return;
