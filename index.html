@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=70">
 </head>
 <body>
   <!--
@@ -353,22 +353,23 @@
         <label class="rate-own"><span class="rl">Or type your own rate</span> <input type="number" min="0" step="1" data-setting="defaultRate" data-number></label>
         <p class="hint">New projects start at this rate. You can change any project's rate in Clients. Recalculate once or twice a year.</p>
       </div>
+      <p class="rate-sources">Sources: <a href="https://www.aiga.org/resources/calculating-a-freelance-rate" target="_blank" rel="noopener">AIGA, Calculating a Freelance Rate</a> · <a href="https://solohourly.com/rates/graphic-designer-rates-in-canada" target="_blank" rel="noopener">SoloHourly, Freelance Graphic Designer Rates in Canada, 2026</a> (PayScale/Indeed data)</p>
     </section>
 
     <section class="panel">
       <h2>Invoices</h2>
-      <div class="form-grid">
-        <label>Currency (3 letters) <input type="text" maxlength="3" placeholder="CAD" data-setting="currency"></label>
-        <label>Round time on invoices to
+      <div class="rate-grid set-grid">
+        <label class="rf"><span class="rl">Currency (3 letters)</span> <input type="text" maxlength="3" placeholder="CAD" data-setting="currency"><span class="hint"></span></label>
+        <label class="rf"><span class="rl">Round time on invoices to</span>
           <select data-setting="rounding" data-number>
             <option value="6">Nearest 6 minutes (0.1 hour)</option>
             <option value="15">Nearest 15 minutes</option>
             <option value="0">Don't round</option>
           </select>
           <span class="hint">Tell clients your rounding up front.</span></label>
-        <label>Payment due after (days) <input type="number" min="0" step="1" data-setting="dueDays" data-number></label>
-        <label>Next invoice number <input type="number" min="1" step="1" data-setting="invoiceCounter" data-number></label>
-        <label class="span-2">Invoice notes / payment instructions <textarea rows="3" placeholder="E-transfer to ... Thank you!" data-setting="invoiceNotes"></textarea></label>
+        <label class="rf"><span class="rl">Payment due after (days)</span> <input type="number" min="0" step="1" data-setting="dueDays" data-number><span class="hint"></span></label>
+        <label class="rf"><span class="rl">Next invoice number</span> <input type="number" min="1" step="1" data-setting="invoiceCounter" data-number><span class="hint"></span></label>
+        <label class="span-2 rf rf-range"><span class="rl">Invoice notes / payment instructions</span> <textarea rows="3" placeholder="E-transfer to ... Thank you!" data-setting="invoiceNotes"></textarea><span class="hint"></span></label>
       </div>
     </section>
 
@@ -376,11 +377,10 @@
       <h2>Sales tax</h2>
       <p class="hint">In Canada you only have to register for GST/HST once you earn more than $30,000 in four quarters in a row. Until then, leave this off.</p>
       <label class="check"><input type="checkbox" data-setting-bool="taxOn"> I'm registered for GST/HST</label>
-      <div class="form-grid tax-fields">
-        <label>GST/HST number <input type="text" maxlength="30" placeholder="123456789 RT0001" data-setting="taxNumber"></label>
-        <label>Tax name <input type="text" placeholder="HST" data-setting="taxLabel"></label>
-        <label>Tax % <input type="number" min="0" step="0.01" placeholder="13" data-setting="taxPct" data-number>
-          <span class="hint">Ontario HST is 13%.</span></label>
+      <div class="rate-grid set-grid tax-fields">
+        <label class="rf"><span class="rl">GST/HST number</span> <input type="text" maxlength="30" placeholder="123456789 RT0001" data-setting="taxNumber"><span class="hint"></span></label>
+        <label class="rf"><span class="rl">Tax name</span> <input type="text" placeholder="HST" data-setting="taxLabel"><span class="hint"></span></label>
+        <label class="rf"><span class="rl">Tax %</span> <input type="number" min="0" step="0.01" placeholder="13" data-setting="taxPct" data-number><span class="hint">Ontario HST is 13%.</span></label>
       </div>
     </section>
 
@@ -568,6 +568,6 @@
     </div>
   </template>
 
-  <script src="app.js?v=69"></script>
+  <script src="app.js?v=70"></script>
 </body>
 </html>

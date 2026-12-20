@@ -1220,3 +1220,12 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .draft-for-client { color: var(--muted); }
 .draft-for-proj { font-weight: 700; color: var(--text); }
 .draft-for .btn-link { margin-left: 6px; font-size: .9rem; }
+
+/* v70: fine-print sources under the rate helper; Invoices + Sales tax settings use the same clean grid */
+.rate-sources{margin:16px 0 0;font-size:11px;line-height:1.5;color:#7b8aa0}
+.rate-sources a{color:#7b8aa0;text-decoration:underline}
+.set-grid{margin-top:12px}
+.set-grid .span-2{grid-column:1/-1}
+.set-grid input[type=text],.set-grid select{height:44px;width:100%;box-sizing:border-box;padding:0 14px !important;font:inherit;margin:0}
+.set-grid textarea{width:100%;box-sizing:border-box;font:inherit;margin:0}
+.set-grid .hint:empty{display:block}
