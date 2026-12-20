@@ -476,13 +476,6 @@ function stopTimer() {
   data.current.taskId = null; data.current.run = [];
   save(); renderAll();
   $('#timerHint').textContent = ms >= 1000 ? `Stopped. ${short(ms)} on ${partName(t)} is in your breakdown.` : '';
-  const p = project(t?.projectId);
-  if (p && p.placeholder) {
-    const f = $('#fileForm');
-    f.client.value = client(data.settings.clientId)?.name === 'No client yet' ? '' : (p.client === 'No client yet' ? '' : p.client);
-    f.project.value = p.name === 'Untitled project' ? '' : p.name;
-    $('#fileDialog').showModal();
-  }
 }
 document.addEventListener('click', (ev) => {
   if (!ev.target.closest('[data-open-who]')) return;
@@ -494,16 +487,21 @@ document.addEventListener('click', (ev) => {
 $('#fileForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
-  const p = data.projects.find((x) => x.placeholder && x.id === data.settings.projectId) || data.projects.find((x) => x.placeholder);
-  if (!p) return;
   const cname = f.client.value.trim(), pname = f.project.value.trim();
   if (!cname && !pname) return;
-  const oldClient = p.client;
-  if (cname) { const c = ensureClient(cname); c.archived = false; p.client = c.name; data.settings.clientId = c.id; }
-  if (pname) p.name = pname;
-  if (cname && pname) p.placeholder = false;
-  if (oldClient !== p.client && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((c) => c.name !== oldClient);
-  save(); renderAll();
+  const cur = currentProject();
+  if (cur && !cur.placeholder) { // a real project: rename it, unless they picked another one that already exists
+    const c = cname ? ensureClient(cname) : client(data.settings.clientId) || ensureClient(cur.client);
+    const name = pname || cur.name;
+    const other = data.projects.find((p) => p !== cur && p.client === c.name && p.name.toLowerCase() === name.toLowerCase());
+    if (!other) {
+      const oldClient = cur.client;
+      c.archived = false; cur.client = c.name; cur.name = name; data.settings.clientId = c.id;
+      if (oldClient !== c.name && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((x) => x.name !== oldClient);
+      save(); renderAll(); return;
+    }
+  }
+  applyWho(cname, pname);
 });
 /* Client details (for "Bill to") */
 function openClientEdit(id) {
@@ -772,8 +770,6 @@ function branchHtml(t, isMain) {
 }
 function renderTodos() {
   const p = currentProject();
-  const pt = $('#projTitle');
-  if (document.activeElement !== pt) pt.value = p && !(p.placeholder && p.name === 'Untitled project') ? p.name : '';
   if (!p) {
     $('#todoList').innerHTML = '<li class="hint">Pick or add a client and project in Details, and it becomes your main branch here.</li>';
   } else {
@@ -797,14 +793,6 @@ $('#todoList').addEventListener('click', (ev) => {
   if (!b) return;
   const t = data.tasks.find((x) => x.id === b.dataset.nameTask);
   if (t) { renameTask(t, b.dataset.name); save(); renderAll(); }
-});
-$('#projTitle').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
-$('#projTitle').addEventListener('change', (ev) => {
-  const name = ev.target.value.trim();
-  if (!name) { renderAll(); return; }
-  const p = ensureSomeProject();
-  p.name = name;
-  save(); renderAll();
 });
 $('#partSuggest').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-suggest]');
@@ -1105,7 +1093,7 @@ function renderEntries() {
   const dp = currentProject();
   $('#draftFor').innerHTML = !dp ? '' : (dp.placeholder
     ? `<span>${esc(dp.client === 'No client yet' ? 'No client yet' : dp.client)} · ${esc(dp.name)}</span> <button type="button" class="btn-link" data-open-who>Choose client and project</button>`
-    : `<span class="draft-for-client">${esc(dp.client)}</span> · <span class="draft-for-proj">${esc(dp.name)}</span>`);
+    : `<span class="draft-for-client">${esc(dp.client)}</span> · <span class="draft-for-proj">${esc(dp.name)}</span> <button type="button" class="btn-link" data-open-who aria-label="Change client and project">✎ Change</button>`);
   $('#entriesTotals').innerHTML = open.length ? esc(`${short(ms)} ready for your next invoice${cp ? ' · ' + money(hours(ms) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}`) + ' <button type="button" class="btn-link rate-edit-link" data-view="settings" data-goto="rateHelper" aria-label="Edit your hourly rate in Settings"><span aria-hidden="true">✎</span> Edit rate</button>' : '';
   $('#entriesEmpty').hidden = open.length > 0;
   $('#invoiceCta').hidden = !open.length;
