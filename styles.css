@@ -1018,3 +1018,23 @@ input.mini-task-input:focus, input.mini-task-input:focus-visible { outline: none
 .mini-controls { flex-wrap: nowrap; }
 .mini-controls .btn { padding: 10px 16px; }
 .mini .btn-round.btn-primary { background: rgba(186, 230, 253, 0.7) !important; color: #0c4a6e !important; border: 1px solid rgba(255,255,255,.8) !important; }
+
+/* v53: task name line on top of the timer, clearly editable */
+#askLabel, .timer-step:not(.is-on) #askLabel { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal;
+  display: block; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
+.ask-wrap { position: relative; display: block; width: 100%; max-width: 560px; margin: 0 auto; }
+.ask-pencil { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: rgba(3,105,161,.45); font-size: 1.1rem; pointer-events: none; }
+#timerStep input.ask-input { padding-right: 28px !important; padding-left: 28px !important; }
+.timer-step.is-on input.ask-input { border-bottom-color: rgba(3, 105, 161, .2) !important; }
+#timerStep .time-display { margin-top: 12px; }
+.mini-now { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: -8px; }
+input.mini-task-input { border-bottom-color: rgba(3,105,161,.2) !important; }
+/* rainbow swipe across the whole screen on Switch task */
+.swipe-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
+.swipe-layer::after { content: ""; position: absolute; inset: 0; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, #f9d423 20%, #4ade80 40%, #38bdf8 60%, #a78bfa 80%, transparent); mix-blend-mode: multiply; }
+.swipe-layer.is-swiping::after { animation: swipe .7s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-layer::after { transform: none; background: var(--accent-soft); mix-blend-mode: normal; }
+  .swipe-layer.is-swiping::after { animation: swipe-fade .6s ease-out; }
+}

@@ -375,7 +375,7 @@ function projectTotalMs() {
   return data.entries.filter((e) => e.projectId === pid).reduce((a, e) => a + e.durationMs, 0) + elapsed();
 }
 function swipe() {
-  const cards = [$('#timerStep'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
+  const cards = [$('#swipeLayer'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
   for (const c of cards) { c.classList.remove('is-swiping'); void c.offsetWidth; c.classList.add('is-swiping'); setTimeout(() => c.classList.remove('is-swiping'), 700); }
 }
 function markSwitch() {
@@ -518,8 +518,8 @@ function renderTimerControls() {
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name && !t.unnamed ? t.name : '';
   const on = hasTimer() || running;
-  input.placeholder = on ? 'What are you working on now?' : 'What are you working on? (Sketches)';
-  $('#askLabel').textContent = on ? 'Now working on' : 'What are you working on?';
+  input.placeholder = on ? 'Name this task (Sketches)' : 'Task name (Sketches)';
+  $('#askLabel').textContent = 'Now working on';
   $('#timerStep').classList.toggle('is-on', on);
   // first time (or after Change): ask who it's for before anything else
   const who = false;
