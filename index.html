@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=78">
+  <link rel="stylesheet" href="styles.css?v=79">
 </head>
 <body>
   <!--
@@ -134,7 +134,6 @@
       <p class="hint">You can plan your tasks in advance, or just press Start and switch as you go. Each task lands here as you time it. Tap ▶ on any task to time it.</p>
       <div id="todoArea">
         <ul id="todoList" class="todo-list tree"></ul>
-        <p id="todoSession" class="todo-session" aria-live="off" hidden></p>
         <div class="tree-add">
           <div id="partSuggest" class="part-suggest" aria-label="Quick add: press one to add it as a task"></div>
           <form id="newTaskForm" class="new-task">
@@ -146,6 +145,7 @@
         </div>
       </div>
       <div class="log-row">
+        <span id="todoSession" class="todo-total" hidden></span>
         <span id="logHint" class="hint"></span>
         <button type="button" id="logSelectedBtn" class="btn btn-primary">Add to invoice draft</button>
       </div>
@@ -569,6 +569,6 @@
     </div>
   </template>
 
-  <script src="app.js?v=78"></script>
+  <script src="app.js?v=79"></script>
 </body>
 </html>

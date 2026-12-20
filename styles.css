@@ -1259,3 +1259,6 @@ dialog:not(.ref-viewer) > form { width: auto !important; max-width: 100%; min-wi
 .combo-opt:hover, .combo-opt:focus-visible { background: rgba(186,230,253,.55); outline: none; }
 .combo-empty { padding: 10px 12px; color: var(--muted); font-size: .9rem; }
 #fileDialog { overflow: visible; }
+
+/* v79: total is small grey text at the far left of the Add to invoice draft row */
+.todo-total { margin-right: auto; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }

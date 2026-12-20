@@ -2284,8 +2284,8 @@ function renderTodoSession() {
   const withTime = projectTasks().filter((t) => taskMs(t) > 0);
   el.hidden = !inSession && !withTime.length;
   if (!el.hidden) el.innerHTML = inSession
-    ? `<span>This session · ${n} task${n === 1 ? '' : 's'}</span><span>${hms(sessMs)}</span>`
-    : `<span>Total · ${withTime.length} task${withTime.length === 1 ? '' : 's'}</span><span>${hms(withTime.reduce((s, t) => s + taskMs(t), 0))}</span>`;
+    ? `This session · ${n} task${n === 1 ? '' : 's'} · ${hms(sessMs)}`
+    : `Total · ${withTime.length} task${withTime.length === 1 ? '' : 's'} · ${hms(withTime.reduce((s, t) => s + taskMs(t), 0))}`;
 }
 const hms = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const ms2 = (ms) => { const s = Math.floor(ms / 1000); return s >= 3600 ? hms(ms) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
