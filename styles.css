@@ -868,3 +868,13 @@ body, body:has(#view-invoice.is-active), body:has(#view-timer.is-active), body:h
   .intro.is-on .intro-rainbow path { animation: none; stroke-dashoffset: 0; }
   .intro.is-on .intro-title, .intro.is-on .intro-line, .intro.is-on #introGo, .intro.is-on #introSkip { animation: none; opacity: 1; transform: none; }
 }
+
+/* v46: client entry on New project, Clients page like Projects */
+.np-client { max-width: 420px; color: var(--muted); font-weight: 600; }
+.np-client input { font-size: 1rem; padding: 10px 12px; }
+#view-clients { max-width: none !important; }
+#view-clients .clients-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.client-card.is-open { grid-column: 1 / -1; }
+.client-card .card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.new-client-form { display: flex; gap: 12px; align-items: center; margin: 6px 0 18px; flex-wrap: wrap; }
+.new-client-form .ask-input { flex: 1; min-width: 220px; font-size: 1.4rem; padding: 6px 0 !important; }

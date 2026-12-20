@@ -249,10 +249,8 @@
         <button type="button" class="btn-link" id="npCoverRemove" hidden>Remove cover</button>
       </div>
       <div class="np-right">
-        <div class="np-client">
-          <label for="npClient" class="visually-hidden">Client</label>
-          <select id="npClient" class="np-pill"></select>
-        </div>
+        <label class="np-client field-title">Client
+          <input id="npClient" type="text" maxlength="80" placeholder="Who is it for? e.g. Northwind Studio" list="clientSuggestions" autocomplete="off"></label>
         <label for="npName" class="visually-hidden">Project name</label>
         <input id="npName" class="np-name" type="text" maxlength="80" placeholder="Project name" required>
         <div class="np-rows">
@@ -287,18 +285,35 @@
   </main>
 
   <main id="view-clients" class="view">
-    <section class="panel">
-      <div class="section-head">
-        <h2>Client list</h2>
-        <button id="newClientBtn" class="btn-small">+ New client</button>
+    <div class="home-head">
+      <h1 class="home-title">Clients</h1>
+      <div class="seg" role="group" aria-label="Show clients">
+        <button type="button" class="seg-btn" data-client-tab="active">Active</button>
+        <button type="button" class="seg-btn" data-client-tab="past">Past</button>
       </div>
-      <p class="hint">Everyone you've worked with. Press a name to see their projects and rates. "Start working" takes you to the Timer.</p>
-      <ul id="clientsList" class="clients-list"></ul>
-      <details id="archivedClientsWrap" class="done-wrap" hidden>
-        <summary>Archived (<span id="archivedClientsCount">0</span>)</summary>
-        <ul id="archivedClientsList" class="clients-list"></ul>
-      </details>
-    </section>
+    </div>
+    <div class="home-tools" id="clientTools">
+      <button type="button" class="btn btn-big rainbow-btn" data-new-client><span aria-hidden="true">+</span> New client</button>
+    </div>
+    <form id="newClientForm" class="new-client-form" hidden>
+      <label for="newClientName" class="visually-hidden">Client name</label>
+      <input id="newClientName" class="ask-input" type="text" maxlength="80" placeholder="Client name" autocomplete="off">
+      <button type="submit" class="btn btn-primary">Add client</button>
+      <button type="button" class="btn-link" id="newClientCancel">Cancel</button>
+    </form>
+    <ul id="clientsList" class="clients-list"></ul>
+    <div id="clientsEmpty" class="home-empty" hidden>
+      <svg class="home-empty-art" viewBox="0 0 160 110" aria-hidden="true">
+        <defs><linearGradient id="rb2" x1="0" x2="1"><stop offset="0" stop-color="#f9d423"/><stop offset=".35" stop-color="#4ade80"/><stop offset=".65" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+        <path d="M20 86a60 60 0 0 1 120 0" fill="none" stroke="url(#rb2)" stroke-width="10" stroke-linecap="round"/>
+        <g fill="#fff" stroke="#dbeafe" stroke-width="2"><circle cx="30" cy="88" r="14"/><circle cx="46" cy="82" r="16"/><circle cx="62" cy="90" r="12"/>
+        <circle cx="112" cy="88" r="13"/><circle cx="128" cy="82" r="15"/><circle cx="142" cy="90" r="11"/></g>
+      </svg>
+      <p class="home-empty-title" id="clientsEmptyTitle">No clients yet</p>
+      <p class="home-empty-sub" id="clientsEmptySub">Add the people you design for.</p>
+      <button type="button" class="btn btn-big rainbow-btn" data-new-client><span aria-hidden="true">+</span> New client</button>
+    </div>
+    <span id="archivedClientsWrap" hidden></span><span id="archivedClientsCount" hidden></span><ul id="archivedClientsList" hidden></ul>
   </main>
 
   <!-- ================= SETTINGS VIEW ================= -->

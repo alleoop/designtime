@@ -1275,6 +1275,8 @@ document.addEventListener('click', (ev) => {
   const pt = ev.target.closest('[data-proj-tab]');
   if (pt) { data.settings.projTab = pt.dataset.projTab; save(); renderProjectCards(); return; }
   if (ev.target.closest('[data-new-project]')) { openNewProject(); return; }
+  const npf = ev.target.closest('[data-new-project-for]');
+  if (npf) { openNewProject(npf.dataset.newProjectFor); return; }
   if (ev.target.closest('[data-proj-sort]')) {
     data.settings.projSort = projSortNewest() ? 'old' : 'new';
     save(); renderProjectCards(); renderClients();
@@ -1339,21 +1341,46 @@ function clientCardHtml(x) {
     <span class="card-actions">
       ${x.archived
         ? `<button class="btn-small" data-restore-client="${x.id}">Restore</button>`
-        : `<button class="btn-small btn-primary-small" data-open-client="${x.id}">Start working</button>
+        : `<button class="btn-small" data-new-project-for="${x.id}">+ New project</button>
+           <button class="btn-small btn-primary-small" data-open-client="${x.id}">Start working</button>
            <button class="btn-link btn-link-muted" data-archive-client="${x.id}">Archive</button>`}
     </span>
   </li>`;
 }
 function renderClients() {
   renderBars();
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  const active = data.clients.filter((c) => !c.archived).sort(byName);
-  const archived = data.clients.filter((c) => c.archived).sort(byName);
-  $('#clientsList').innerHTML = active.map(clientCardHtml).join('') || '<li class="hint">No clients yet. Add one from the Client menu on the Timer page.</li>';
-  $('#archivedClientsWrap').hidden = !archived.length;
-  $('#archivedClientsCount').textContent = archived.length;
-  $('#archivedClientsList').innerHTML = archived.map(clientCardHtml).join('');
+  const past = data.settings.clientTab === 'past';
+  $$('[data-client-tab]').forEach((b) => { const on = (b.dataset.clientTab === 'past') === past; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  const list = data.clients.filter((c) => !!c.archived === past).sort((a, b) => a.name.localeCompare(b.name));
+  $('#clientsList').innerHTML = list.map(clientCardHtml).join('');
+  $('#clientsEmpty').hidden = list.length > 0 || !$('#newClientForm').hidden;
+  $('#clientTools').hidden = !list.length || past;
+  $('#clientsEmptyTitle').textContent = past ? 'No past clients' : 'No clients yet';
+  $('#clientsEmptySub').textContent = past ? 'Archived clients land here.' : 'Add the people you design for.';
+  $$('#clientsEmpty [data-new-client]').forEach((b) => { b.hidden = past; });
 }
+function openNewClientForm() {
+  data.settings.clientTab = 'active';
+  $('#newClientForm').hidden = false;
+  renderClients();
+  $('#newClientName').value = ''; $('#newClientName').focus();
+}
+document.addEventListener('click', (ev) => {
+  const ct = ev.target.closest('[data-client-tab]');
+  if (ct) { data.settings.clientTab = ct.dataset.clientTab; save(); renderClients(); return; }
+  if (ev.target.closest('[data-new-client]')) openNewClientForm();
+});
+$('#newClientForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const name = $('#newClientName').value.trim();
+  if (!name) { $('#newClientName').focus(); return; }
+  const c = ensureClient(name);
+  c.archived = false;
+  openCards.add(c.id);
+  $('#newClientForm').hidden = true;
+  save(); renderAll();
+});
+$('#newClientCancel').addEventListener('click', () => { $('#newClientForm').hidden = true; renderClients(); });
 $('#view-clients').addEventListener('click', (ev) => {
   const tg = ev.target.closest('[data-toggle-card]');
   if (tg) {
@@ -1375,7 +1402,6 @@ $('#view-clients').addEventListener('click', (ev) => {
   const r = ev.target.closest('[data-restore-client]');
   if (r) { client(r.dataset.restoreClient).archived = false; save(); renderAll(); }
 });
-$('#newClientBtn').addEventListener('click', newClient);
 
 /* ---------- 5. PROJECTS: hourly rate, or one agreed price ---------- */
 
@@ -1886,18 +1912,12 @@ function renderMini() {
 
 /* ---------- New project page ---------- */
 let npCover = '';
-function npClientOptions(selected) {
-  const cs = data.clients.filter((c) => !c.archived).sort((a, b) => a.name.localeCompare(b.name));
-  $('#npClient').innerHTML = '<option value="" disabled>Who is it for?</option>'
-    + cs.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('') + '<option value="__new">+ New client…</option>';
-  $('#npClient').value = selected && client(selected) ? selected : (cs.length ? '' : '');
-}
 function openNewProject(clientId) {
   const f = $('#npForm');
   f.reset();
   npCover = '';
   $('#npCoverImg').hidden = true; $('#npCoverHint').hidden = false; $('#npCoverRemove').hidden = true;
-  npClientOptions(clientId || data.settings.clientId);
+  $('#npClient').value = client(clientId || data.settings.clientId)?.name || '';
   $('#npStart').value = dateInputValue(Date.now());
   $('#npRate').value = +data.settings.defaultRate || 35;
   $('#npFlat').value = ''; $('#npRounds').value = 2;
@@ -1912,13 +1932,6 @@ function npBillingFields() {
   $('#npRateLabel').textContent = flat ? 'Hourly rate for extra work' : 'Hourly rate';
 }
 $$('#npForm [name=npBilling]').forEach((r) => r.addEventListener('change', npBillingFields));
-$('#npClient').addEventListener('change', (ev) => {
-  if (ev.target.value !== '__new') return;
-  const name = (prompt('Client name') || '').trim();
-  if (!name) { ev.target.value = ''; return; }
-  const c = clientByName(name) || ensureClient(name);
-  save(); npClientOptions(c.id); $('#npName').focus();
-});
 $('#npCoverInput').addEventListener('change', (ev) => {
   const file = ev.target.files[0];
   if (!file) return;
@@ -1938,10 +1951,12 @@ $('#npCoverInput').addEventListener('change', (ev) => {
 $('#npCoverRemove').addEventListener('click', () => { npCover = ''; $('#npCoverImg').hidden = true; $('#npCoverHint').hidden = false; $('#npCoverRemove').hidden = true; });
 $('#npForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const c = client($('#npClient').value);
+  const cname = $('#npClient').value.trim();
   const name = $('#npName').value.trim();
-  if (!c) { $('#npError').textContent = 'Pick who this project is for first.'; $('#npClient').focus(); return; }
+  if (!cname) { $('#npError').textContent = 'Type who this project is for first.'; $('#npClient').focus(); return; }
   if (!name) { $('#npError').textContent = 'Give your project a name.'; $('#npName').focus(); return; }
+  const c = ensureClient(cname);
+  c.archived = false;
   const p = newProjectFor(c, name);
   const flat = $('#npForm').npBilling.value === 'flat';
   p.billing = flat ? 'flat' : 'hourly';
