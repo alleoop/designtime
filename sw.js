@@ -1,10 +1,10 @@
 // Service worker: lets the installed app open even with no internet.
 // When you change the app, bump the version number so people get the new files.
-const VERSION = 'designtime-v65';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'designtime-v66';
+const FILES = ['./', 'index.html', 'styles.css?v=66', 'app.js?v=66', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
