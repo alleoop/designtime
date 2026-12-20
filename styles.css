@@ -721,3 +721,66 @@ input[type=tel], input[type=url] { border: 1px solid var(--line); border-radius:
 #view-timer .todo-panel { border-left-color: rgba(3, 105, 161, .15); }
 .ask-input { border-bottom-color: rgba(3, 105, 161, .25) !important; }
 #timerStep .ask-input, .mini-ask input[type=text] { padding: 6px 0; }
+
+/* ==========================================================================
+   v43: soft, airy event-page feel ("in the clouds")
+   Blurred sky gradient behind everything, frosted see-through surfaces,
+   big confident headings, pill buttons, quiet shadows.
+   ========================================================================== */
+:root {
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.75);
+  --line: rgba(3, 60, 100, 0.10);
+  --shadow: 0 1px 2px rgba(14, 60, 100, 0.04), 0 10px 40px rgba(14, 90, 140, 0.08);
+  --radius: 22px;
+  --radius-small: 12px;
+}
+html {
+  min-height: 100%;
+  background:
+    radial-gradient(40% 35% at 12% 8%, rgba(186, 230, 253, 0.9), transparent 70%),
+    radial-gradient(35% 30% at 88% 12%, rgba(221, 214, 254, 0.55), transparent 70%),
+    radial-gradient(45% 40% at 80% 85%, rgba(254, 240, 199, 0.55), transparent 70%),
+    radial-gradient(50% 45% at 15% 90%, rgba(207, 250, 254, 0.7), transparent 70%),
+    linear-gradient(180deg, #eaf6ff 0%, #f7fbff 100%) !important;
+  background-attachment: fixed !important;
+}
+body { min-height: 100vh; background: transparent !important; -webkit-font-smoothing: antialiased; }
+/* top bar: a frosted strip */
+.topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  background: transparent; }
+.brand { font-size: 1.15rem; letter-spacing: -0.03em; }
+.tabs { background: var(--glass); border: 1px solid var(--glass-line); box-shadow: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.tab { padding: 7px 14px; font-weight: 500; }
+.tab.is-active { background: #fff; color: var(--text); box-shadow: 0 1px 6px rgba(14, 60, 100, 0.10); }
+.icon-btn { background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+/* frosted surfaces */
+.panel, .client-card, .project-card, dialog, .rate-nudge {
+  background: var(--glass) !important; border: 1px solid var(--glass-line); box-shadow: var(--shadow);
+  backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
+dialog { background: var(--glass-strong) !important; }
+dialog::backdrop { background: rgba(10, 40, 70, 0.25); backdrop-filter: blur(4px); }
+.panel { padding: 22px; }
+.panel h2, .section-head h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+.todo, .entry, .card-project { background: rgba(255, 255, 255, 0.7); border-color: var(--glass-line); }
+/* inputs: soft white fields */
+input[type=text], input[type=email], input[type=number], input[type=date], input[type=tel], input[type=url], select, textarea {
+  background: rgba(255, 255, 255, 0.8); border-color: rgba(3, 60, 100, 0.12); border-radius: var(--radius-small); }
+/* buttons: pills, quiet by default */
+.btn:not(.rainbow-btn), .btn-small:not(.rainbow-btn) { background: rgba(255, 255, 255, 0.75); border-color: rgba(3, 60, 100, 0.12); font-weight: 600; }
+.btn:not(.rainbow-btn):hover, .btn-small:not(.rainbow-btn):hover { background: #fff; }
+.btn.btn-primary:not(.rainbow-btn), .btn-primary-small, .btn-small.btn-primary-small:not(.rainbow-btn) { background: var(--text); border-color: var(--text); color: #fff; }
+.btn.btn-primary:not(.rainbow-btn):hover, .btn-small.btn-primary-small:not(.rainbow-btn):hover { background: #2a2a36; }
+.rainbow-btn { box-shadow: 0 6px 24px rgba(56, 189, 248, 0.35); border-color: transparent !important; }
+.btn-big { padding: 12px 22px; font-size: 1rem; }
+/* timer page: no box at all, the sky is the page */
+#view-timer.is-active { background: transparent !important; padding: 0 4px 28px; min-height: 0; }
+.ask { font-size: clamp(2rem, 4.2vw, 3rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+.timer-step.is-on .ask-input, .who-step .ask { letter-spacing: -0.03em; }
+.timer-step .time-display { font-weight: 800; letter-spacing: -0.05em; }
+#view-timer .todo-panel { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; border-radius: var(--radius) !important;
+  box-shadow: var(--shadow); padding: 20px !important; backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
+#todoHeading, #entriesHeading { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+.context-line, .project-total { font-size: 0.9rem; }
+.chip { background: rgba(255, 255, 255, 0.6); }
