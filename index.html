@@ -46,7 +46,7 @@
   <main id="view-timer" class="view timer-layout is-active">
    <div class="col-left bare">
     <!-- Who it's for: client and project, as rows like the New project page -->
-    <div id="pickRow" class="pick-rows">
+    <div id="pickRow" class="pick-rows" hidden>
     <section class="pick-box" aria-label="Client">
       <div class="pick-head">
         <label for="clientSelect" class="pick-label">Client</label>
@@ -93,7 +93,7 @@
     <section id="timerStep" class="timer-step" aria-label="Timer">
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <label for="taskInput" id="askLabel" class="ask">What are you working on?</label>
-      <input id="taskInput" class="ask-input" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
+      <input id="taskInput" class="ask-input" type="text" placeholder="What are you working on? (Sketches)" maxlength="120" autocomplete="off">
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
         <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Switch task</button>
@@ -492,6 +492,21 @@
       <button type="button" id="introSkip" class="btn-link">Skip</button>
     </div>
   </div>
+
+  <!-- Asked only when you end a session that isn't filed under a project yet -->
+  <dialog id="fileDialog" aria-labelledby="fileTitle">
+    <form method="dialog" id="fileForm">
+      <h3 id="fileTitle">Who was this for?</h3>
+      <p class="hint">So this time lands on the right invoice. You can skip it and do it later.</p>
+      <label>Client <input type="text" name="client" maxlength="80" placeholder="Northwind Studio" list="clientSuggestions" autocomplete="off"></label>
+      <label>Project <input type="text" name="project" maxlength="80" placeholder="Brand refresh" autocomplete="off"></label>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="later" class="btn" formnovalidate>Later</button>
+        <button value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
 
   <template id="miniTemplate">
     <div class="mini">

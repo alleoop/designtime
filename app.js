@@ -290,7 +290,7 @@ function wholeTask() {
 function ensureTask() {
   const t = currentTask();
   const name = $('#taskInput').value.trim();
-  if (name && !(t && t.name === name)) return projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
+  if (name && !(t && t.name === name)) return projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name, currentProject()?.id);
   if (t && !t.done && !t.archived && t.projectId === currentProject()?.id) return t;
   const nt = addTask('Unnamed task', currentProject()?.id);
   nt.unnamed = true;
@@ -321,9 +321,18 @@ function commitSession() {
   return ms;
 }
 
+/** The timer never asks first: with no project picked, time goes on an "Untitled project" you name when you stop. */
+function ensureSomeProject() {
+  if (currentProject()) return currentProject();
+  const c = currentClient() || ensureClient('No client yet');
+  const p = newProjectFor(c, 'Untitled project');
+  p.placeholder = true;
+  data.settings.clientId = c.id; data.settings.projectId = p.id;
+  return p;
+}
 function play() {
   if (isRunning()) return pause();
-  if (!currentClient()) newClient();
+  ensureSomeProject();
   const t = ensureTask();
   data.current.taskId = t.id;
   data.current.startedAt = Date.now();
@@ -390,7 +399,28 @@ function stopTimer() {
   data.current.taskId = null; data.current.run = [];
   save(); renderAll();
   $('#timerHint').textContent = ms >= 1000 ? `Stopped. ${short(ms)} on ${partName(t)} is in your breakdown.` : '';
+  const p = project(t?.projectId);
+  if (p && p.placeholder) {
+    const f = $('#fileForm');
+    f.client.value = client(data.settings.clientId)?.name === 'No client yet' ? '' : (p.client === 'No client yet' ? '' : p.client);
+    f.project.value = '';
+    $('#fileDialog').showModal();
+  }
 }
+$('#fileForm').addEventListener('submit', (ev) => {
+  if (ev.submitter && ev.submitter.value !== 'save') return;
+  const f = ev.target;
+  const p = data.projects.find((x) => x.placeholder && x.id === data.settings.projectId) || data.projects.find((x) => x.placeholder);
+  if (!p) return;
+  const cname = f.client.value.trim(), pname = f.project.value.trim();
+  if (!cname && !pname) return;
+  const oldClient = p.client;
+  if (cname) { const c = ensureClient(cname); c.archived = false; p.client = c.name; data.settings.clientId = c.id; }
+  if (pname) p.name = pname;
+  if (cname && pname) p.placeholder = false;
+  if (oldClient !== p.client && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((c) => c.name !== oldClient);
+  save(); renderAll();
+});
 /** "Start over": takes this run's time back out of the breakdown and clears the clock. */
 function resetTimer() {
   if (!confirm('Are you sure you want to start over? The time from this run will be cleared.')) return;
@@ -443,7 +473,7 @@ $('#resetBtn').addEventListener('click', resetTimer);
 
 /** Starts timing a task by name (makes it if it doesn't exist yet), e.g. "Calls & emails". */
 function timePart(name) {
-  const t = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
+  const t = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name, currentProject()?.id);
   switchToTask(t.id, { start: true });
 }
 
@@ -488,7 +518,7 @@ function renderTimerControls() {
   const input = $('#taskInput');
   if (document.activeElement !== input) input.value = t && t.name && !t.unnamed ? t.name : '';
   const on = hasTimer() || running;
-  input.placeholder = on ? 'What are you working on now?' : 'Sketches';
+  input.placeholder = on ? 'What are you working on now?' : 'What are you working on? (Sketches)';
   $('#askLabel').textContent = on ? 'Now working on' : 'What are you working on?';
   $('#timerStep').classList.toggle('is-on', on);
   // first time (or after Change): ask who it's for before anything else
@@ -553,11 +583,12 @@ function renderDoneSoFar() {
 }
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
+  if (name) ensureSomeProject();
   const t = currentTask();
   if (!name && t && t.name && !hasTimer()) data.current.taskId = null; // cleared: Start times the whole project
   else if (t && t.name && name) renameTask(t, name);
   else if (name) { // typing a name picks that task (and moves a running timer to it)
-    const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name);
+    const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name, currentProject()?.id);
     switchToTask(nt.id);
   }
   save(); renderAll();
@@ -1137,7 +1168,7 @@ function renderBars() {
   $('#projectInfo').hidden = !(projectOpen && p);
   // Nothing below Details works until a client and a project are chosen
   const locked = !p && !hasTimer();
-  for (const el of [$('#timerStep'), $('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
+  for (const el of [$('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
   const links = (p?.links || []).filter((l) => safeUrl(l.url));
@@ -1324,27 +1355,33 @@ function clientInvoicesHtml(x) {
   return `<p class="field-title">Past invoices</p><ul class="link-list">${list.map((v) =>
     `<li>${esc(v.number)} · ${prettyDate(fromDateInput(v.date))} · ${money(v.total)}</li>`).join('')}</ul>`;
 }
+function initials(name) {
+  return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+}
 function clientCardHtml(x) {
   const entries = clientEntries(x);
-  const unbilled = entries.filter((e) => !e.billed).reduce((s, e) => s + e.durationMs, 0);
+  const unbilled = entries.filter((e) => !e.draft && !e.billed).reduce((s, e) => s + e.durationMs, 0);
   const total = entries.reduce((s, e) => s + e.durationMs, 0);
   const projects = clientProjects(x);
   const last = entries.reduce((m, e) => Math.max(m, e.start), 0);
   const open = openCards.has(x.id);
-  return `<li class="client-card ${open ? 'is-open' : ''}">
-    <button class="client-card-head" data-toggle-card="${x.id}" aria-expanded="${open}">
-      <span class="client-name">${esc(x.name)}</span>
-      <span class="arrow-mini" aria-hidden="true">${open ? '▴' : '▾'}</span>
-    </button>
+  const cover = x.cover
+    ? `<img class="project-cover" src="${esc(x.cover)}" alt="">`
+    : `<span class="project-cover project-cover-empty client-cover-initials" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="17" r="9" fill="currentColor"/><path d="M6 44c0-10 8-16 18-16s18 6 18 16z" fill="currentColor"/></svg></span>`;
+  return `<li class="project-card client-card ${x.archived ? 'is-finished' : ''}">
+    <span class="client-cover-wrap">${cover}
+      <label class="cover-change">${x.cover ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" data-client-cover="${x.id}" class="visually-hidden"></label>
+    </span>
+    <span class="project-card-name">${esc(x.name)}${x.archived ? ' <span class="entry-meta">· archived</span>' : ''}</span>
     <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
     <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
-    <span class="client-unbilled ${unbilled ? '' : 'is-zero'}">${unbilled ? short(unbilled) + ' ready to invoice' : 'All invoiced'}</span>
+    <span class="entry-meta">${unbilled ? short(unbilled) + ' ready to invoice' : 'All invoiced'}</span>
+    ${projects.length ? `<button class="btn-link client-show-projects" data-toggle-card="${x.id}" aria-expanded="${open}">${open ? 'Hide projects ▴' : 'Show projects ▾'}</button>` : ''}
     ${open ? clientProjectsHtml(x) + clientInvoicesHtml(x) : ''}
     <span class="card-actions">
       ${x.archived
         ? `<button class="btn-small" data-restore-client="${x.id}">Restore</button>`
-        : `<button class="btn-small" data-new-project-for="${x.id}">+ New project</button>
-           <button class="btn-small btn-primary-small" data-open-client="${x.id}">Start working</button>
+        : `<button class="btn-small btn-primary-small" data-new-project-for="${x.id}">+ New project</button>
            <button class="btn-link btn-link-muted" data-archive-client="${x.id}">Archive</button>`}
     </span>
   </li>`;
@@ -1355,6 +1392,7 @@ function renderClients() {
   $$('[data-client-tab]').forEach((b) => { const on = (b.dataset.clientTab === 'past') === past; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
   const list = data.clients.filter((c) => !!c.archived === past).sort((a, b) => a.name.localeCompare(b.name));
   $('#clientsList').innerHTML = list.map(clientCardHtml).join('');
+  $('#clientsList').classList.add('project-cards');
   $('#clientsEmpty').hidden = list.length > 0 || !$('#newClientForm').hidden;
   $('#clientTools').hidden = !list.length || past;
   $('#clientsEmptyTitle').textContent = past ? 'No past clients' : 'No clients yet';
@@ -1378,7 +1416,7 @@ $('#newClientForm').addEventListener('submit', (ev) => {
   if (!name) { $('#newClientName').focus(); return; }
   const c = ensureClient(name);
   c.archived = false;
-  openCards.add(c.id);
+  // new clients stay compact like the rest
   $('#newClientForm').hidden = true;
   save(); renderAll();
 });
@@ -1934,21 +1972,36 @@ function npBillingFields() {
   $('#npRateLabel').textContent = flat ? 'Hourly rate for extra work' : 'Hourly rate';
 }
 $$('#npForm [name=npBilling]').forEach((r) => r.addEventListener('change', npBillingFields));
-$('#npCoverInput').addEventListener('change', (ev) => {
-  const file = ev.target.files[0];
-  if (!file) return;
+function coverFromFile(file, done) { // shrink a picture so it fits in the browser's storage
   const img = new Image();
-  img.onload = () => { // shrink it so it fits in the browser's storage
+  img.onload = () => {
     const scale = Math.min(1, 900 / Math.max(img.width, img.height));
     const cv = document.createElement('canvas');
     cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    npCover = cv.toDataURL('image/jpeg', 0.8);
-    $('#npCoverImg').src = npCover; $('#npCoverImg').hidden = false; $('#npCoverHint').hidden = true; $('#npCoverRemove').hidden = false;
     URL.revokeObjectURL(img.src);
+    done(cv.toDataURL('image/jpeg', 0.8));
   };
   img.src = URL.createObjectURL(file);
+}
+$('#npCoverInput').addEventListener('change', (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  coverFromFile(file, (url) => {
+    npCover = url;
+    $('#npCoverImg').src = npCover; $('#npCoverImg').hidden = false; $('#npCoverHint').hidden = true; $('#npCoverRemove').hidden = false;
+  });
   ev.target.value = '';
+});
+$('#view-clients').addEventListener('change', (ev) => {
+  const inp = ev.target.closest('[data-client-cover]');
+  if (!inp || !inp.files[0]) return;
+  const c = client(inp.dataset.clientCover);
+  coverFromFile(inp.files[0], (url) => {
+    c.cover = url;
+    try { save(); } catch { c.cover = ''; save(); alert('That picture is too big to save in this browser. Try a smaller one.'); }
+    renderClients();
+  });
 });
 $('#npCoverRemove').addEventListener('click', () => { npCover = ''; $('#npCoverImg').hidden = true; $('#npCoverHint').hidden = false; $('#npCoverRemove').hidden = true; });
 $('#npForm').addEventListener('submit', (ev) => {
@@ -2015,7 +2068,7 @@ document.addEventListener('keydown', (ev) => {
 
 function renderAll() {
   const ct = currentTask();
-  if (!hasTimer() && (!ct || ct.done || ct.archived || ct.projectId !== currentProject()?.id)) data.current.taskId = null;
+  if (!hasTimer() && !isRunning() && (!ct || ct.done || ct.archived || ct.projectId !== currentProject()?.id)) data.current.taskId = null;
   renderBars();
   renderTimerControls();
   renderTodos();
