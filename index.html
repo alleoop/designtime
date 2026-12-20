@@ -96,10 +96,11 @@
       <span class="ask-wrap"><input id="taskInput" class="ask-input" type="text" placeholder="Task name (Sketches)" maxlength="120" autocomplete="off"><span class="ask-pencil" aria-hidden="true">✎</span></span>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
-        <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
         <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Switch task</button>
+        <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
         <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> End session</button>
       </div>
+      <div id="newCloud" class="sky-cloud new-cloud" role="button" tabindex="0" aria-label="Begin a new task: name your own cloud"><span class="new-cloud-label"><span aria-hidden="true">+</span> New task</span></div>
       <p class="reset-row"><button id="resetBtn" class="btn-link" hidden>Reset</button></p>
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Only after a switch: what you've done this session -->
@@ -529,13 +530,12 @@
         <input id="miniTaskName" class="mini-task-input" data-mini="taskname" type="text" maxlength="120" autocomplete="off" title="Click to rename this task">
         <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
         <div class="mini-controls">
+          <button class="btn" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
           <button class="btn-round btn-primary" data-mini="play" aria-label="Pause timer">❚❚</button>
-          <button class="btn rainbow-btn" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
           <button class="btn" data-mini="stop"><span aria-hidden="true">■</span> End</button>
         </div>
       </div>
-      <div class="mini-clouds" data-mini="clouds" role="group" aria-label="Quick tasks"></div>
-      <ul class="mini-list" data-mini="list" aria-label="Earlier tasks: tap one to time it again"></ul>
+      <ul class="mini-list" data-mini="list" aria-label="Tasks on this project: tap one to time it"></ul>
     </div>
   </template>
 

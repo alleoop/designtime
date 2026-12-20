@@ -380,15 +380,58 @@ function swipe() {
 }
 /* ---- Clouds: everyday design work, one tap to name or switch the task ---- */
 const CLOUD_TASKS = ['Sketches', 'Moodboard', 'Research', 'Revisions', 'Client call', 'Emails', 'Exporting', 'Admin'];
-function cloudHtml(small) {
+const MAX_CLOUDS = 12;
+const myClouds = () => (data.settings.clouds ||= CLOUD_TASKS.slice());
+function cloudHtml() {
   const cur = currentTask();
-  return CLOUD_TASKS.map((n, i) => `<button type="button" class="sky-cloud sc${i}${small ? ' is-small' : ''}${cur && !cur.unnamed && cur.name.toLowerCase() === n.toLowerCase() && (hasTimer() || isRunning()) ? ' is-on' : ''}" data-cloud="${esc(n)}"><span>${esc(n)}</span></button>`).join('');
+  const on = hasTimer() || isRunning();
+  return myClouds().map((n, i) => {
+    const isOn = on && cur && !cur.unnamed && cur.name.toLowerCase() === n.toLowerCase();
+    return `<div class="sky-cloud sc${i}${isOn ? ' is-on' : ''}">
+      <button type="button" class="cloud-pick" data-cloud="${esc(n)}">${esc(n)}</button>
+      <span class="cloud-tools"><button type="button" class="cloud-tool" data-cloud-edit="${i}" aria-label="Rename the ${esc(n)} cloud" title="Rename">✎</button><button type="button" class="cloud-tool" data-cloud-x="${i}" aria-label="Remove the ${esc(n)} cloud" title="Remove">×</button></span>
+    </div>`;
+  }).join('');
 }
 function renderClouds() {
-  const key = CLOUD_TASKS.join() + '|' + (currentTask()?.name || '') + (hasTimer() || isRunning());
+  const key = myClouds().join('|') + '|' + (currentTask()?.name || '') + (hasTimer() || isRunning());
   const box = $('#skyClouds');
-  if (box.dataset.key !== key) { box.innerHTML = cloudHtml(false); box.dataset.key = key; }
+  if (box.dataset.key !== key && !box.querySelector('input:focus')) { box.innerHTML = cloudHtml(); box.dataset.key = key; }
 }
+/** Turns a cloud (or the empty rainbow one) into a little text box. */
+function cloudInput(host, value, done) {
+  host.innerHTML = `<input class="cloud-input" type="text" maxlength="40" value="${esc(value)}" placeholder="Name a task" aria-label="Task name for this cloud">`;
+  const inp = host.querySelector('input'); inp.focus(); inp.select();
+  let fin = false;
+  const finish = (keep) => { if (fin) return; fin = true; done(keep ? inp.value.trim() : null); };
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } if (ev.key === 'Escape') finish(false); });
+  inp.addEventListener('blur', () => finish(true));
+}
+$('#skyClouds').addEventListener('click', (ev) => {
+  const x = ev.target.closest('[data-cloud-x]');
+  if (x) { myClouds().splice(+x.dataset.cloudX, 1); save(); $('#skyClouds').dataset.key = ''; renderClouds(); return; }
+  const ed = ev.target.closest('[data-cloud-edit]');
+  if (ed) {
+    const i = +ed.dataset.cloudEdit; const host = ed.closest('.sky-cloud');
+    cloudInput(host, myClouds()[i], (v) => {
+      if (v === '') myClouds().splice(i, 1); else if (v) myClouds()[i] = v;
+      save(); $('#skyClouds').dataset.key = ''; renderClouds();
+    });
+  }
+});
+$('#newCloud').addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.id === 'newCloud') { ev.preventDefault(); $('#newCloud').click(); } });
+$('#newCloud').addEventListener('click', (ev) => {
+  const host = $('#newCloud');
+  if (host.querySelector('input')) return;
+  cloudInput(host, '', (v) => {
+    host.innerHTML = NEW_CLOUD_HTML;
+    if (!v) return;
+    if (!myClouds().some((n) => n.toLowerCase() === v.toLowerCase())) { if (myClouds().length >= MAX_CLOUDS) myClouds().pop(); myClouds().push(v); }
+    save(); $('#skyClouds').dataset.key = '';
+    cloudPick(v); renderClouds();
+  });
+});
+const NEW_CLOUD_HTML = '<span class="new-cloud-label"><span aria-hidden="true">+</span> New task</span>';
 function cloudPick(name) {
   const cur = currentTask();
   const on = hasTimer() || isRunning();
@@ -405,7 +448,7 @@ function cloudPick(name) {
   switchToTask(nt.id);
   swipe();
 }
-document.addEventListener('click', (ev) => { const c = ev.target.closest('[data-cloud]'); if (c) cloudPick(c.dataset.cloud); });
+document.addEventListener('click', (ev) => { const c = ev.target.closest('[data-cloud]'); if (c && !ev.target.closest('input')) cloudPick(c.dataset.cloud); });
 function markSwitch() {
   if (!isRunning()) return;
   const t = currentTask();
@@ -562,7 +605,7 @@ function renderTimerControls() {
   $('#ctxWho').textContent = tp0 ? `${tp0.client} · ${tp0.name}` : '';
   $('#playBtn').innerHTML = running ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${on ? 'Resume' : 'Start'}`;
   $('#playBtn').classList.toggle('rainbow-btn', !on);
-  $('#markBtn').classList.toggle('rainbow-btn', running);
+  $('#markBtn').classList.remove('rainbow-btn');
   $('#markBtn').hidden = !running;
   $('#stopBtn').hidden = !on;
   renderDoneSoFar();
@@ -671,8 +714,7 @@ function renderTodos() {
     $('#todoList').innerHTML = '<li class="hint">Pick or add a client and project in Details, and it becomes your main branch here.</li>';
   } else {
     const main = projectTasks().find((x) => !x.name);
-    $('#todoList').innerHTML = (main && taskMs(main) > 0 ? branchHtml(main, true) : '') + namedParts().map((t) => branchHtml(t, false)).join('')
-      + (namedParts().length ? '' : '<li class="plan-first">You can plan your tasks in advance (optional). Tap a suggestion or add your own, then press ▶ on one to time it.</li>');
+    $('#todoList').innerHTML = (main && taskMs(main) > 0 ? branchHtml(main, true) : '') + namedParts().map((t) => branchHtml(t, false)).join('');
   }
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
   const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));
@@ -1969,10 +2011,9 @@ $('#popoutBtn').addEventListener('click', async () => {
     if (t && name) { renameTask(t, name); save(); renderAll(); }
     renderMini();
   });
-  $('[data-mini=clouds]', d).addEventListener('click', (ev) => { const c = ev.target.closest('[data-cloud]'); if (c) cloudPick(c.dataset.cloud); });
   $('[data-mini=list]', d).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]');
-    if (b) switchToTask(b.dataset.task, { start: true });
+    if (b && b.dataset.task !== data.current.taskId) { switchToTask(b.dataset.task, { start: true }); swipe(); }
   });
   miniWin.addEventListener('pagehide', () => { miniWin = null; });
   renderMini();
@@ -1988,24 +2029,35 @@ function renderMini() {
   $('[data-mini=run]', d).hidden = !on;
   const tn = $('[data-mini=taskname]', d);
   if (d.activeElement !== tn) { tn.value = t && !t.unnamed ? partName(t) : ''; tn.placeholder = t?.unnamed ? 'Unnamed task: name it' : 'Whole project'; }
-  $('[data-mini=time]', d).textContent = clock(elapsed());
-  const mc = $('[data-mini=clouds]', d); const mk = (currentTask()?.name || '') + on;
-  if (mc.dataset.key !== mk) { mc.innerHTML = cloudHtml(true); mc.dataset.key = mk; }
+  $('[data-mini=time]', d).textContent = clock(t ? taskMs(t) : elapsed());
   const running = isRunning();
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = running ? '❚❚' : '▶';
   playBtn.setAttribute('aria-label', running ? 'Pause timer' : 'Resume timer');
   $('[data-mini=mark]', d).hidden = !running;
-  // earlier tasks on this project: tap to time again
-  const earlier = projectTasks().filter((x) => x.name && x.id !== data.current.taskId && data.entries.some((e) => e.taskId === x.id)).slice(-5).reverse();
-  const key = JSON.stringify(earlier.map((x) => [x.id, x.name]));
+  // one clean list: every task on this project with its total; the live one shows this stretch as "+0:12 now"
+  const rows = projectTasks().filter((x) => x.id === data.current.taskId || taskMs(x) > 0);
+  const key = JSON.stringify([rows.map((x) => [x.id, partName(x), x.unnamed]), data.current.taskId, running]);
+  const list = $('[data-mini=list]', d);
   if (key !== miniTabsKey) {
     miniTabsKey = key;
-    $('[data-mini=list]', d).innerHTML = earlier.map((x) => `<li><button class="mini-row" data-task="${x.id}" aria-label="Time ${esc(partName(x))} again">
-      <span class="mini-row-icon" aria-hidden="true">▶</span><span class="mini-row-name">${esc(partName(x))}</span><span class="mini-row-time" data-mini-time="${x.id}"></span></button></li>`).join('');
+    list.innerHTML = rows.map((x) => {
+      const live = x.id === data.current.taskId;
+      return `<li><button class="mini-row ${live ? 'is-live' : ''}" data-task="${x.id}" aria-label="${live ? 'Now timing' : 'Time'} ${esc(partName(x))}">
+      ${live && running ? '<span class="mini-dot" aria-hidden="true"></span>' : ''}<span class="mini-row-name">${esc(x.unnamed ? 'Unnamed task' : partName(x))}</span>${live ? '<span class="mini-nowtag" data-mini-now></span>' : ''}<span class="mini-row-time" data-mini-time="${x.id}"></span></button></li>`;
+    }).join('') + (rows.length ? '<li class="mini-foot"><span data-mini-sesslabel></span><span data-mini-sess></span></li>' : '');
   }
-  for (const x of earlier) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = short(taskMs(x)); }
+  list.hidden = !rows.length;
+  for (const x of rows) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = hms(taskMs(x)); }
+  const now = d.querySelector('[data-mini-now]'); if (now) { now.textContent = `+${ms2(elapsed())} now`; now.hidden = elapsed() < 1000; }
+  const chunks = runChunks();
+  const sessMs = chunks.reduce((s, c) => s + c.ms, 0) + elapsed();
+  const n = new Set([...chunks.map((c) => c.taskId), ...(elapsed() >= 1000 && data.current.taskId ? [data.current.taskId] : [])]).size;
+  const sl = d.querySelector('[data-mini-sesslabel]'); if (sl) sl.textContent = on ? `This session · ${n} task${n === 1 ? '' : 's'}` : 'Total on this project';
+  const sv = d.querySelector('[data-mini-sess]'); if (sv) sv.textContent = hms(on ? sessMs : rows.reduce((s, x) => s + taskMs(x), 0));
 }
+const hms = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const ms2 = (ms) => { const s = Math.floor(ms / 1000); return s >= 3600 ? hms(ms) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /* ---------- New project page ---------- */
 let npCover = '';

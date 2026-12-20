@@ -1101,3 +1101,46 @@ input.proj-title::placeholder { color: #7b8a9e; font-weight: 500; }
 .client-show-projects.is-none { color: var(--muted); text-decoration: none; cursor: default; }
 #view-clients .client-card .client-show-projects { align-self: flex-start; }
 .todo-panel .pb-label { font-size: .78rem !important; }
+
+/* v57: clouds you can rename (✎) or remove (×), plus an empty rainbow cloud to begin a new task */
+.sky-cloud { padding: 0; }
+.cloud-pick { display: block; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 22px 28px 16px; border-radius: 999px; white-space: nowrap; position: relative; z-index: 1; }
+.cloud-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cloud-tools { position: absolute; top: -10px; right: -6px; display: flex; gap: 4px; z-index: 2; opacity: 0; transition: opacity .15s; }
+.sky-cloud:hover .cloud-tools, .sky-cloud:focus-within .cloud-tools { opacity: 1; }
+@media (hover: none) { .cloud-tools { opacity: .85; } }
+.cloud-tool { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.9); color: var(--muted);
+  font: 600 13px/1 var(--font); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgba(14,60,100,.12); }
+.cloud-tool:hover { color: var(--text); background: #fff; }
+.cloud-tool:focus-visible { outline: 2px solid var(--accent); }
+input.cloud-input { width: 9.5em; margin: 18px 20px 12px; padding: 4px 2px !important; text-align: center; font: 600 0.95rem var(--font); color: var(--text);
+  background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(3,105,161,.35) !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; position: relative; z-index: 1; }
+input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !important; }
+/* the empty rainbow cloud, near the middle */
+.sky-cloud.new-cloud { position: relative; justify-self: center; align-self: center; margin: 26px auto 6px !important; animation: none;
+  border: 3px solid transparent; color: #0c4a6e;
+  background: radial-gradient(120% 140% at 35% 20%, #ffffff 0%, #f6faff 60%, #eef5fc 100%) padding-box,
+              linear-gradient(90deg, #ff5f6d, #ffa63d, #ffd93d, #4ade80, #38bdf8, #818cf8, #c084fc) border-box; }
+.new-cloud-label { display: block; padding: 20px 30px 14px; font-weight: 700; position: relative; z-index: 1; cursor: pointer; }
+.new-cloud:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* extra clouds a user adds sit lower down */
+.sky-cloud.sc8 { left: 10px; top: 540px; } .sky-cloud.sc9 { right: 10px; top: 540px; }
+.sky-cloud.sc10 { left: 60px; top: 650px; } .sky-cloud.sc11 { right: 60px; top: 650px; }
+/* pop-up: one clean list in a single rectangle (task total + "now" for this stretch, session footer) */
+.mini-list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; max-height: none; border-radius: 18px;
+  background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 8px 24px rgba(14,90,140,.08); text-align: left; }
+.mini-list .mini-row { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0 !important; border-radius: 12px; background: transparent !important; cursor: pointer; font: inherit; font-size: .9rem; color: var(--text); }
+.mini-list .mini-row:hover { background: rgba(255,255,255,.6) !important; }
+.mini-list .mini-row.is-live { background: rgba(224,242,254,.85) !important; box-shadow: inset 0 0 0 1px rgba(3,105,161,.2); }
+.mini-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); flex: none; }
+.mini-nowtag { font-size: .72rem; font-weight: 700; color: #0c4a6e; background: rgba(186,230,253,.8); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.mini-row-time { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); font-size: .88rem; }
+.mini-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px 6px; margin-top: 4px; border-top: 1px solid rgba(30,58,95,.1); font-size: .82rem; color: var(--muted); }
+.mini-foot span:last-child { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.mini-list li { min-width: 0; }
+.mini-list .mini-row { min-width: 0; overflow: hidden; padding: 9px 10px; }
+.mini-list .mini-row-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-list .mini-row-time { flex: none; }
+.mini-nowtag { flex: none; }
+.sky-cloud .cloud-tools { position: absolute; top: -12px; right: -8px; z-index: 3; }
+.mini-list .mini-row { text-align: left; justify-content: flex-start; }
