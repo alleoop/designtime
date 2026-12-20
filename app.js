@@ -639,7 +639,7 @@ function renderTodos() {
   } else {
     const main = projectTasks().find((x) => !x.name) || { id: '__main', name: '', projectId: p.id };
     $('#todoList').innerHTML = branchHtml(main, true) + namedParts().map((t) => branchHtml(t, false)).join('')
-      + (namedParts().length ? '' : '<li class="plan-first">Plan your tasks first (optional). Tap a suggestion or add your own, then press ▶ on one to time it.</li>');
+      + (namedParts().length ? '' : '<li class="plan-first">You can plan your tasks in advance (optional). Tap a suggestion or add your own, then press ▶ on one to time it.</li>');
   }
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
   const sugg = SUGGESTED_PARTS.filter((n) => !have.has(n.toLowerCase()));
@@ -1892,7 +1892,7 @@ let miniTabsKey = ''; // so the task buttons are only redrawn when something abo
 if ('documentPictureInPicture' in window) $('#popoutBtn').hidden = false;
 $('#popoutBtn').addEventListener('click', async () => {
   if (miniWin) { miniWin.close(); return; }
-  miniWin = await documentPictureInPicture.requestWindow({ width: 280, height: 300 });
+  miniWin = await documentPictureInPicture.requestWindow({ width: 340, height: 400 });
   miniTabsKey = '';
   for (const sheet of document.styleSheets) {
     try {
@@ -1911,10 +1911,16 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=edit]', d).addEventListener('click', () => { window.focus(); showView('timer'); });
   $('[data-mini=ask]', d).addEventListener('submit', (ev) => {
     ev.preventDefault();
-    if (!currentProject()) { window.focus(); return; }
     $('#taskInput').value = $('[data-mini=name]', d).value.trim();
     $('[data-mini=name]', d).value = '';
     play();
+  });
+  const tn = $('[data-mini=taskname]', d);
+  tn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') tn.blur(); if (ev.key === 'Escape') { tn.value = ''; tn.blur(); } });
+  tn.addEventListener('change', () => {
+    const t = currentTask(); const name = tn.value.trim();
+    if (t && name) { renameTask(t, name); save(); renderAll(); }
+    renderMini();
   });
   $('[data-mini=list]', d).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]');
@@ -1932,7 +1938,8 @@ function renderMini() {
   $('[data-mini=proj]', d).textContent = cp ? `${cp.client} · ${cp.name}` : 'Pick a client in the main window';
   $('[data-mini=ask]', d).hidden = on;
   $('[data-mini=run]', d).hidden = !on;
-  $('[data-mini=task]', d).textContent = t ? partName(t) : '';
+  const tn = $('[data-mini=taskname]', d);
+  if (d.activeElement !== tn) { tn.value = t && !t.unnamed ? partName(t) : ''; tn.placeholder = t?.unnamed ? 'Unnamed task: name it' : 'Whole project'; }
   $('[data-mini=time]', d).textContent = clock(elapsed());
   const running = isRunning();
   const playBtn = $('[data-mini=play]', d);

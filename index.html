@@ -130,7 +130,7 @@
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
       <h2 id="todoHeading">Project breakdown <span id="buildBadge" class="build-badge" hidden>In progress</span></h2>
-      <p class="hint">Plan your tasks first, or just press Start and switch as you go. Each task lands here as you time it. Tap ▶ on any task to time it.</p>
+      <p class="hint">You can plan your tasks in advance, or just press Start and switch as you go. Each task lands here as you time it. Tap ▶ on any task to time it.</p>
       <div id="todoArea">
         <ul id="todoList" class="todo-list tree"></ul>
         <div class="tree-add">
@@ -517,15 +517,16 @@
       <form class="mini-ask" data-mini="ask">
         <label for="miniName">What are you working on?</label>
         <input id="miniName" data-mini="name" type="text" maxlength="120" placeholder="Sketches" autocomplete="off">
-        <button class="btn btn-primary rainbow-btn">▶ Start</button>
+        <button class="btn rainbow-btn">▶ Start</button>
       </form>
       <div data-mini="run">
-        <div class="mini-task" data-mini="task" aria-live="polite"></div>
+        <label class="visually-hidden" for="miniTaskName">Now working on (type to rename)</label>
+        <input id="miniTaskName" class="mini-task-input" data-mini="taskname" type="text" maxlength="120" autocomplete="off" title="Click to rename this task">
         <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
         <div class="mini-controls">
           <button class="btn-round btn-primary" data-mini="play" aria-label="Pause timer">❚❚</button>
-          <button class="btn-small" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
-          <button class="btn-small" data-mini="stop"><span aria-hidden="true">■</span> End</button>
+          <button class="btn rainbow-btn" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
+          <button class="btn" data-mini="stop"><span aria-hidden="true">■</span> End</button>
         </div>
       </div>
       <ul class="mini-list" data-mini="list" aria-label="Earlier tasks: tap one to time it again"></ul>

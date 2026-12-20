@@ -980,3 +980,41 @@ input.ask-input::placeholder { color: #7b8a9e; font-weight: 400; }
 #view-clients .client-card .project-card { box-shadow: none; padding: 10px 12px; background: rgba(255,255,255,.35); }
 #view-clients .client-card .project-card .project-cover, #view-clients .client-card [data-proj-sort] { display: none; }
 #view-clients .client-card .project-cards { grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+
+/* v52: tidy buttons, pills and boxes so no label spills off its edge */
+.new-task input, #newTaskInput, .mini-new input {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 10px 4px !important; border-radius: 0 !important; }
+.new-task, #newTaskForm { border-radius: 999px !important; padding: 4px 6px 4px 16px !important; min-height: 44px; }
+.btn, .btn-small, .chip, .seg-btn, .tab, .todo-play, .icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  line-height: 1.2; white-space: nowrap; box-sizing: border-box; }
+.btn { min-height: 40px; padding: 8px 18px; }
+.btn-small { min-height: 32px; padding: 6px 14px; }
+.chip { min-height: 30px; padding: 5px 14px; }
+select { padding: 8px 36px 8px 14px !important; line-height: 1.3; text-overflow: ellipsis; min-height: 40px; }
+input[type=text], input[type=email], input[type=number], input[type=date], input[type=tel], input[type=url], textarea { padding-left: 14px; padding-right: 14px; }
+.new-task input:focus-visible, #newTaskInput:focus-visible { outline: none !important; }
+.new-task:focus-within, #newTaskForm:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* v52: pop-up timer, same soft glass look with room to breathe (auto-layout style) */
+.mini { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; text-align: center; box-sizing: border-box; min-height: 100vh; }
+.mini > * { margin: 0 !important; }
+.mini-top { font-size: 0.8rem; gap: 12px; }
+.mini-ask { display: flex; flex-direction: column; gap: 12px; }
+.mini-ask input, .mini-ask input[type=text] { width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: 8px 0 !important; background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(3,105,161,.25) !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+.mini-ask .btn, .mini-controls .btn { min-height: 44px; padding: 10px 20px; }
+.mini [data-mini=run] { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.mini [data-mini=run][hidden], .mini-ask[hidden] { display: none; }
+input.mini-task-input { width: 100%; box-sizing: border-box; text-align: center; font: inherit; font-weight: 700; font-size: 1.05rem; color: var(--text);
+  padding: 6px 8px !important; background: transparent !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+input.mini-task-input:hover { border-bottom-color: rgba(3,105,161,.2) !important; }
+input.mini-task-input:focus, input.mini-task-input:focus-visible { outline: none; border-bottom-color: var(--accent) !important; }
+.mini-time { font-size: 44px; line-height: 1.1; color: var(--text); }
+.mini-controls { gap: 8px; }
+.mini .btn-round { width: 44px; height: 44px; flex: none; }
+.mini-list { gap: 8px; margin: 0; max-height: none; }
+.mini-row { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.4) !important; border: 1px solid rgba(255,255,255,.8) !important; gap: 10px; }
+.mini-controls { flex-wrap: nowrap; }
+.mini-controls .btn { padding: 10px 16px; }
+.mini .btn-round.btn-primary { background: rgba(186, 230, 253, 0.7) !important; color: #0c4a6e !important; border: 1px solid rgba(255,255,255,.8) !important; }
