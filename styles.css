@@ -1079,3 +1079,25 @@ input.mini-task-input { border-bottom-color: rgba(3,105,161,.2) !important; }
 .sky-cloud.is-small { position: relative; font-size: .8rem; padding: 12px 16px 9px; animation: none; box-shadow: inset -5px -6px 10px rgba(148,180,214,.35), inset 5px 5px 8px rgba(255,255,255,.9), 0 8px 16px rgba(14,90,140,.10); }
 .sky-cloud.is-small::before { width: 26px; height: 26px; top: -12px; }
 .sky-cloud.is-small::after { width: 20px; height: 20px; top: -8px; }
+
+/* v56: project name is the breakdown title */
+.pb-label { margin: 0 0 4px; display: flex; align-items: center; gap: 10px; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.proj-title-wrap { max-width: none; margin: 0 0 6px; }
+input.proj-title { width: 100%; font: inherit; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); text-align: left;
+  padding: 4px 28px 6px 0 !important; background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(3,105,161,.15) !important;
+  border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+input.proj-title:hover { border-bottom-color: rgba(3,105,161,.35) !important; }
+input.proj-title:focus, input.proj-title:focus-visible { outline: none; border-bottom-color: var(--accent) !important; }
+input.proj-title::placeholder { color: #7b8a9e; font-weight: 500; }
+/* quick names on unnamed rows */
+.name-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.name-chips .chip { min-height: 26px; padding: 3px 12px; font-size: .8rem; }
+/* Clients: new client field left-aligned and compact */
+.new-client-form input.ask-input { text-align: left !important; font-size: 1.15rem; max-width: 420px; flex: 0 1 420px; }
+#view-clients .clients-list { align-items: stretch !important; }
+#view-clients .client-card { display: flex; flex-direction: column; align-items: stretch; text-align: left; }
+#view-clients .client-card > .card-actions { margin-top: auto; padding-top: 8px; }
+#view-clients .client-card .project-card-name, #view-clients .client-card .entry-meta { text-align: left; }
+.client-show-projects.is-none { color: var(--muted); text-decoration: none; cursor: default; }
+#view-clients .client-card .client-show-projects { align-self: flex-start; }
+.todo-panel .pb-label { font-size: .78rem !important; }

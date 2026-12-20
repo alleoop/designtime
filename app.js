@@ -431,7 +431,7 @@ function stopTimer() {
   if (p && p.placeholder) {
     const f = $('#fileForm');
     f.client.value = client(data.settings.clientId)?.name === 'No client yet' ? '' : (p.client === 'No client yet' ? '' : p.client);
-    f.project.value = '';
+    f.project.value = p.name === 'Untitled project' ? '' : p.name;
     $('#fileDialog').showModal();
   }
 }
@@ -531,7 +531,8 @@ $('#logSelectedBtn').addEventListener('click', () => {
 
 /* --- Now timing box --- */
 function renderTimer() {
-  const ms = elapsed();
+  const ct = currentTask();
+  const ms = ct ? taskMs(ct) : elapsed(); // a task picks up where it left off
   $('#timeDisplay').textContent = clock(ms);
   const t = currentTask();
   if (t && document.activeElement?.dataset?.timeEdit !== t.id) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
@@ -654,6 +655,7 @@ function branchHtml(t, isMain) {
     <span class="todo-main">
       ${t.unnamed ? `<button type="button" class="todo-name todo-rename" data-edit-task="${t.id}" aria-label="Name this task">Unnamed task <span class="todo-needs">· needs a name</span></button>` : `<span class="todo-name">${esc(partName(t))}</span>`}
       <span class="todo-meta">${isMain ? 'Main branch: general work on the project' : ''}${live ? `${isMain ? ' · ' : ''}<span class="todo-live">Timing</span>` : ''}${t.extra ? ' <span class="todo-extra">Extra</span>' : ''}</span>
+      ${t.unnamed ? `<span class="name-chips" role="group" aria-label="Quick names">${SUGGESTED_PARTS.map((n) => `<button type="button" class="chip" data-name-task="${t.id}" data-name="${esc(n)}">${esc(n.replace(' (meetings & consultations)', ''))}</button>`).join('')}</span>` : ''}
       ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}" aria-label="Attachments for ${esc(t.name)}: ${refs}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>`}
     </span>
     ${timeCellHtml(t)}
@@ -663,11 +665,13 @@ function branchHtml(t, isMain) {
 }
 function renderTodos() {
   const p = currentProject();
+  const pt = $('#projTitle');
+  if (document.activeElement !== pt) pt.value = p && !(p.placeholder && p.name === 'Untitled project') ? p.name : '';
   if (!p) {
     $('#todoList').innerHTML = '<li class="hint">Pick or add a client and project in Details, and it becomes your main branch here.</li>';
   } else {
-    const main = projectTasks().find((x) => !x.name) || { id: '__main', name: '', projectId: p.id };
-    $('#todoList').innerHTML = branchHtml(main, true) + namedParts().map((t) => branchHtml(t, false)).join('')
+    const main = projectTasks().find((x) => !x.name);
+    $('#todoList').innerHTML = (main && taskMs(main) > 0 ? branchHtml(main, true) : '') + namedParts().map((t) => branchHtml(t, false)).join('')
       + (namedParts().length ? '' : '<li class="plan-first">You can plan your tasks in advance (optional). Tap a suggestion or add your own, then press ▶ on one to time it.</li>');
   }
   const have = new Set(projectTasks().map((t) => t.name.toLowerCase()));
@@ -682,6 +686,20 @@ function renderTodos() {
 }
 /** The main branch may not exist yet (no time on it): make it when it's first used. */
 const realId = (id) => (id === '__main' ? wholeTask().id : id);
+$('#todoList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-name-task]');
+  if (!b) return;
+  const t = data.tasks.find((x) => x.id === b.dataset.nameTask);
+  if (t) { renameTask(t, b.dataset.name); save(); renderAll(); }
+});
+$('#projTitle').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
+$('#projTitle').addEventListener('change', (ev) => {
+  const name = ev.target.value.trim();
+  if (!name) { renderAll(); return; }
+  const p = ensureSomeProject();
+  p.name = name;
+  save(); renderAll();
+});
 $('#partSuggest').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-suggest]');
   if (!b) return;
@@ -1405,7 +1423,7 @@ function clientCardHtml(x) {
     <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
     <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
     <span class="entry-meta">${unbilled ? short(unbilled) + ' ready to invoice' : 'All invoiced'}</span>
-    ${projects.length ? `<button class="btn-link client-show-projects" data-toggle-card="${x.id}" aria-expanded="${open}">${open ? 'Hide projects ▴' : 'Show projects ▾'}</button>` : ''}
+    ${projects.length ? `<button class="btn-link client-show-projects" data-toggle-card="${x.id}" aria-expanded="${open}">${open ? 'Hide projects ▴' : 'Show projects ▾'}</button>` : '<span class="entry-meta client-show-projects is-none">No projects yet</span>'}
     ${open ? clientProjectsHtml(x) + clientInvoicesHtml(x) : ''}
     <span class="card-actions">
       ${x.archived
