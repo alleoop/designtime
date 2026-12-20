@@ -378,6 +378,34 @@ function swipe() {
   const cards = [$('#swipeLayer'), miniWin && $('.mini', miniWin.document)].filter(Boolean);
   for (const c of cards) { c.classList.remove('is-swiping'); void c.offsetWidth; c.classList.add('is-swiping'); setTimeout(() => c.classList.remove('is-swiping'), 700); }
 }
+/* ---- Clouds: everyday design work, one tap to name or switch the task ---- */
+const CLOUD_TASKS = ['Sketches', 'Moodboard', 'Research', 'Revisions', 'Client call', 'Emails', 'Exporting', 'Admin'];
+function cloudHtml(small) {
+  const cur = currentTask();
+  return CLOUD_TASKS.map((n, i) => `<button type="button" class="sky-cloud sc${i}${small ? ' is-small' : ''}${cur && !cur.unnamed && cur.name.toLowerCase() === n.toLowerCase() && (hasTimer() || isRunning()) ? ' is-on' : ''}" data-cloud="${esc(n)}"><span>${esc(n)}</span></button>`).join('');
+}
+function renderClouds() {
+  const key = CLOUD_TASKS.join() + '|' + (currentTask()?.name || '') + (hasTimer() || isRunning());
+  const box = $('#skyClouds');
+  if (box.dataset.key !== key) { box.innerHTML = cloudHtml(false); box.dataset.key = key; }
+}
+function cloudPick(name) {
+  const cur = currentTask();
+  const on = hasTimer() || isRunning();
+  if (!on) { // not started yet: the cloud just names what you're about to time
+    const inp = $('#taskInput'); inp.value = name; inp.dispatchEvent(new Event('change'));
+    $('#playBtn').focus();
+    return;
+  }
+  if (cur && cur.name.toLowerCase() === name.toLowerCase()) return;
+  if (cur && cur.unnamed && elapsed() < 60000) { renameTask(cur, name); save(); renderAll(); return; } // just switched: name it
+  const ms = elapsed();
+  if (cur && ms >= 1000 && isRunning()) runChunks().push({ taskId: cur.id, ms, start: Date.now() - ms });
+  const nt = projectTasks().find((x) => x.name.toLowerCase() === name.toLowerCase()) || addTask(name, cur?.projectId || currentProject()?.id);
+  switchToTask(nt.id);
+  swipe();
+}
+document.addEventListener('click', (ev) => { const c = ev.target.closest('[data-cloud]'); if (c) cloudPick(c.dataset.cloud); });
 function markSwitch() {
   if (!isRunning()) return;
   const t = currentTask();
@@ -521,6 +549,7 @@ function renderTimerControls() {
   input.placeholder = on ? 'Name this task (Sketches)' : 'Task name (Sketches)';
   $('#askLabel').textContent = 'Now working on';
   $('#timerStep').classList.toggle('is-on', on);
+  renderClouds();
   // first time (or after Change): ask who it's for before anything else
   const who = false;
   $('#whoStep').hidden = !who;
@@ -1922,6 +1951,7 @@ $('#popoutBtn').addEventListener('click', async () => {
     if (t && name) { renameTask(t, name); save(); renderAll(); }
     renderMini();
   });
+  $('[data-mini=clouds]', d).addEventListener('click', (ev) => { const c = ev.target.closest('[data-cloud]'); if (c) cloudPick(c.dataset.cloud); });
   $('[data-mini=list]', d).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]');
     if (b) switchToTask(b.dataset.task, { start: true });
@@ -1941,6 +1971,8 @@ function renderMini() {
   const tn = $('[data-mini=taskname]', d);
   if (d.activeElement !== tn) { tn.value = t && !t.unnamed ? partName(t) : ''; tn.placeholder = t?.unnamed ? 'Unnamed task: name it' : 'Whole project'; }
   $('[data-mini=time]', d).textContent = clock(elapsed());
+  const mc = $('[data-mini=clouds]', d); const mk = (currentTask()?.name || '') + on;
+  if (mc.dataset.key !== mk) { mc.innerHTML = cloudHtml(true); mc.dataset.key = mk; }
   const running = isRunning();
   const playBtn = $('[data-mini=play]', d);
   playBtn.textContent = running ? '❚❚' : '▶';
