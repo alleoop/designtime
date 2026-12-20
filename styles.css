@@ -1203,3 +1203,16 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .rate-own { display: grid; gap: 6px; margin-top: 6px; }
 .rate-own .rl { font-size: .92rem; font-weight: 600; color: var(--text); }
 .rate-own input { width: 9em !important; height: 44px; margin-left: 0 !important; padding: 0 14px !important; box-sizing: border-box; }
+
+/* v67: clear From and Bill to on the invoice */
+.inv-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 6px 0 20px; }
+.inv-party { display: grid; gap: 6px; align-content: start; width: auto; max-width: none; }
+.inv-party-h { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.inv-party textarea { width: 100%; box-sizing: border-box; min-height: 110px; padding: 10px 12px !important; border: 1px solid rgba(30,58,95,.14) !important; border-radius: 12px !important; background: rgba(255,255,255,.7) !important; font: inherit; line-height: 1.45; color: var(--text); resize: vertical; }
+.inv-party .btn-link { justify-self: start; font-size: .85rem; }
+@media (max-width: 640px) { .inv-parties { grid-template-columns: 1fr; } }
+@media print { .inv-party textarea { border: 0 !important; background: transparent !important; padding: 0 !important; min-height: 0; resize: none; } }
+.client-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clientEditForm { display: grid; gap: 12px; min-width: min(420px, 80vw); }
+#clientEditForm label { display: grid; gap: 4px; }
+#clientEditForm textarea { font: inherit; }

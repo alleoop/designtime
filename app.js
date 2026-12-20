@@ -498,6 +498,24 @@ $('#fileForm').addEventListener('submit', (ev) => {
   if (oldClient !== p.client && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((c) => c.name !== oldClient);
   save(); renderAll();
 });
+/* Client details (for "Bill to") */
+function openClientEdit(id) {
+  const c = client(id); if (!c) return;
+  const f = $('#clientEditForm'); f.dataset.id = id;
+  ['name', 'contactName', 'email', 'phone', 'address'].forEach((k) => { f[k].value = c[k] || ''; });
+  $('#clientEditDialog').showModal(); f.address.focus();
+}
+document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit-client]'); if (b) openClientEdit(b.dataset.editClient); });
+$('#clientEditForm').addEventListener('submit', (ev) => {
+  if (ev.submitter && ev.submitter.value !== 'save') return;
+  const f = ev.target; const c = client(f.dataset.id); if (!c) return;
+  const newName = f.name.value.trim() || c.name;
+  if (newName !== c.name) { data.projects.forEach((p) => { if (p.client === c.name) p.client = newName; }); c.name = newName; }
+  ['contactName', 'email', 'phone', 'address'].forEach((k) => { c[k] = f[k].value.trim(); });
+  if (data.invoice && !data.invoice.sent && data.invoice.client === c.name && !data.invoice.edited) data.invoice = null;
+  else if (data.invoice && !data.invoice.sent && data.invoice.client === c.name) data.invoice.billTo = [c.name, c.contactName, c.address, c.email, c.phone].filter(Boolean).join('\n');
+  save(); renderAll();
+});
 /** Say who the work is for: pick or type a client, and pick or name a project. Time already on an untitled project moves with it. */
 function applyWho(cname, pname) {
   if (!cname && !pname) return 'Add a client, a project, or both.';
@@ -1502,6 +1520,7 @@ function clientCardHtml(x) {
     </span>
     <span class="project-card-name">${esc(x.name)}${x.archived ? ' <span class="entry-meta">· archived</span>' : ''}</span>
     <span class="entry-meta">${[x.contactName, x.email].filter(Boolean).map(esc).join(' · ') || 'No contact saved'}</span>
+    <span class="entry-meta client-address">${x.address ? esc(x.address.replace(/\n/g, ', ')) : 'No address yet'}</span>
     <span class="entry-meta">${projects.length} project${projects.length === 1 ? '' : 's'} · ${short(total)} tracked${last ? ' · last worked ' + prettyDate(last) : ''}</span>
     <span class="entry-meta">${unbilled ? short(unbilled) + ' ready to invoice' : 'All invoiced'}</span>
     ${projects.length ? `<button class="btn-link client-show-projects" data-toggle-card="${x.id}" aria-expanded="${open}">${open ? 'Hide projects ▴' : 'Show projects ▾'}</button>` : '<span class="entry-meta client-show-projects is-none">No projects yet</span>'}
@@ -1510,6 +1529,7 @@ function clientCardHtml(x) {
       ${x.archived
         ? `<button class="btn-small" data-restore-client="${x.id}">Restore</button>`
         : `<button class="btn-small btn-primary-small" data-new-project-for="${x.id}">+ New project</button>
+           <button class="btn-link" data-edit-client="${x.id}">Edit details</button>
            <button class="btn-link btn-link-muted" data-archive-client="${x.id}">Archive</button>`}
     </span>
   </li>`;
@@ -1727,7 +1747,7 @@ function buildInvoice() {
     date: dateInputValue(Date.now()),
     due: dateInputValue(due),
     from: [s.bizName, s.bizEmail, s.bizContact, s.taxOn && s.taxNumber ? `GST/HST no. ${s.taxNumber}` : ''].filter(Boolean).join('\n'),
-    billTo: [$('#invClient').value, c?.contactName, c?.email].filter(Boolean).join('\n'),
+    billTo: [$('#invClient').value, c?.contactName, c?.address, c?.email, c?.phone].filter(Boolean).join('\n'),
     lines,
     notes: s.invoiceNotes,
     taxOn: !!s.taxOn,
@@ -1783,9 +1803,13 @@ function renderInvoice() {
           <p class="inv-due-words" data-due-words>${esc(dueWords(inv))}</p>
         </div>
       </div>
-      <label class="inv-from">From <textarea class="inv-field" data-inv="from" rows="3" placeholder="Your name (set it once in Settings)">${esc(inv.from)}</textarea></label>
     </div>
-    <label class="inv-billto">Bill to <textarea class="inv-field" data-inv="billTo" rows="2">${esc(inv.billTo)}</textarea></label>
+    <div class="inv-parties">
+      <label class="inv-party"><span class="inv-party-h">From</span><textarea class="inv-field" data-inv="from" rows="5" placeholder="Your name, email and address">${esc(inv.from)}</textarea>
+        ${inv.from ? '' : '<button type="button" class="btn-link no-print" data-view="settings">Add your details in Settings</button>'}</label>
+      <label class="inv-party"><span class="inv-party-h">Bill to</span><textarea class="inv-field" data-inv="billTo" rows="5" placeholder="Client name, contact and address">${esc(inv.billTo)}</textarea>
+        ${clientByName(inv.client) && !clientByName(inv.client).address ? `<button type="button" class="btn-link no-print" data-edit-client="${clientByName(inv.client).id}">Add ${esc(inv.client)}'s address</button>` : ''}</label>
+    </div>
     <table class="inv-table">
       <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Rate</th><th class="num">Amount</th><th class="no-print"><span class="visually-hidden">Remove</span></th></tr></thead>
       <tbody>${rows || '<tr><td colspan="6" class="empty">No tracked time for these dates. Add your own lines below.</td></tr>'}</tbody>
