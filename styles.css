@@ -1184,3 +1184,22 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .wip-note { position: static; transform: none; grid-column: 1 / -1; text-align: center; margin: 36px auto 18px; width: 100%; }
 #view-timer.is-active { position: relative; min-height: calc(100vh - 112px); padding-bottom: 64px; }
 .wip-note { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; width: auto; }
+
+/* v64: rate helper, one tidy structure per field (label, box, grey note) */
+#rateHelper > .hint { margin: 4px 0 18px; }
+.rate-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; row-gap: 18px; align-items: start; }
+.rate-grid .rf { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 6px; align-content: start; margin: 0; }
+.rate-grid .rf-range { grid-template-rows: auto auto auto; grid-row: auto; }
+.rate-grid .rl { font-size: .92rem; font-weight: 600; color: var(--text); align-self: end; }
+.rate-grid input[type=number] { height: 44px; width: 100%; box-sizing: border-box; padding: 0 14px !important; font: inherit; }
+.rate-grid .hint { font-size: .82rem; color: var(--muted); margin: 0; line-height: 1.4; min-height: 0; }
+.rate-grid .range-row { display: flex; align-items: center; gap: 14px; height: 44px; }
+.rate-grid .range-row input[type=range] { flex: 1; }
+.rate-grid .range-row output { min-width: 3em; text-align: right; font-weight: 600; color: var(--text); }
+@media (max-width: 640px) { .rate-grid { grid-template-columns: 1fr; } }
+.rate-result { margin-top: 26px !important; padding: 22px 24px !important; gap: 10px !important; }
+.rate-result .hint { font-size: .85rem; margin: 0; }
+.rate-market { font-size: .95rem; line-height: 1.45; }
+.rate-own { display: grid; gap: 6px; margin-top: 6px; }
+.rate-own .rl { font-size: .92rem; font-weight: 600; color: var(--text); }
+.rate-own input { width: 9em !important; height: 44px; margin-left: 0 !important; padding: 0 14px !important; box-sizing: border-box; }

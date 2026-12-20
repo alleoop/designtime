@@ -336,14 +336,14 @@
     <section class="panel" id="rateHelper">
       <h2>Your hourly rate</h2>
       <p class="hint">Answer four questions. Your rate should cover what you need to earn, divided by the hours you can actually bill.</p>
-      <div class="form-grid">
-        <label>What do you want to earn in a year, before tax? <input type="number" min="0" step="500" data-rate-in="income" placeholder="45000"></label>
-        <label>What does your business cost a year? <input type="number" min="0" step="100" data-rate-in="costs" placeholder="5000">
+      <div class="form-grid rate-grid">
+        <label class="rf"><span class="rl">What do you want to earn in a year, before tax?</span> <input type="number" min="0" step="500" data-rate-in="income" placeholder="45000"><span class="hint"></span></label>
+        <label class="rf"><span class="rl">What does your business cost a year?</span> <input type="number" min="0" step="100" data-rate-in="costs" placeholder="5000">
           <span class="hint">Software, computer, internet, fonts, insurance, accountant.</span></label>
-        <label>Weeks you'll work a year <input type="number" min="1" max="52" step="1" data-rate-in="weeks" placeholder="46">
+        <label class="rf"><span class="rl">Weeks you'll work a year</span> <input type="number" min="1" max="52" step="1" data-rate-in="weeks" placeholder="46">
           <span class="hint">Leave room for holidays and sick days.</span></label>
-        <label>Hours you'll work a week <input type="number" min="1" max="80" step="1" data-rate-in="hoursPerWeek" placeholder="35"></label>
-        <label class="span-2">How much of that time is client work you can bill?
+        <label class="rf"><span class="rl">Hours you'll work a week</span> <input type="number" min="1" max="80" step="1" data-rate-in="hoursPerWeek" placeholder="35"><span class="hint"></span></label>
+        <label class="span-2 rf rf-range"><span class="rl">How much of that time is client work you can bill?</span>
           <span class="range-row"><input type="range" min="30" max="90" step="5" data-rate-in="billablePct" aria-describedby="billableHelp"> <output id="billableOut">60%</output></span>
           <span class="hint" id="billableHelp">Finding clients, admin and learning aren't billable. Most designers bill 50 to 80 percent of their time.</span></label>
       </div>
@@ -352,7 +352,7 @@
         <p id="rateMath" class="hint"></p>
         <p id="rateMarket" class="rate-market"></p>
         <button type="button" id="useRateBtn" class="btn btn-primary">Use this rate</button>
-        <label class="rate-own">Or type your own rate <input type="number" min="0" step="1" data-setting="defaultRate" data-number></label>
+        <label class="rate-own"><span class="rl">Or type your own rate</span> <input type="number" min="0" step="1" data-setting="defaultRate" data-number></label>
         <p class="hint">New projects start at this rate. You can change any project's rate in Clients. Recalculate once or twice a year.</p>
       </div>
     </section>
