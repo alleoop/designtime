@@ -424,7 +424,7 @@ function renderChunks() {
   const show = hasTimer() || runChunks().length > 0;
   $('#resetBtn').hidden = !show;
   const pid = t?.projectId || currentProject()?.id;
-  $('#projectTotal').textContent = pid ? `Project total ${short(projectTotalMs())}` : '';
+  $('#projectTotal').textContent = pid ? short(projectTotalMs()) : '—';
 }
 $('#whoDoneBtn').addEventListener('click', () => { if (!currentProject()) return; data.settings.whoDone = true; clientOpen = false; projectOpen = false; save(); renderAll(); $('#taskInput').focus(); });
 $('#changeWhoBtn').addEventListener('click', () => { data.settings.whoDone = false; save(); renderAll(); $('#clientSelect').focus(); });
@@ -492,7 +492,7 @@ function renderTimerControls() {
   $('#askLabel').textContent = on ? 'Now working on' : 'What are you working on?';
   $('#timerStep').classList.toggle('is-on', on);
   // first time (or after Change): ask who it's for before anything else
-  const who = !p || !data.settings.whoDone;
+  const who = false;
   $('#whoStep').hidden = !who;
   $('#timerStep').hidden = who;
   $('#contextRow').hidden = who;
@@ -508,7 +508,8 @@ function renderTimerControls() {
   renderDoneSoFar();
   const pid = p?.id;
   const review = !on && !!pid && data.entries.some((e) => e.projectId === pid);
-  const solo = who || !review;
+  const solo = !p;
+  $('#buildBadge').hidden = !on;
   const view = $('#view-timer');
   if (view.classList.contains('is-solo') && !solo) { $('.col-right').classList.remove('slide-in'); void $('.col-right').offsetWidth; $('.col-right').classList.add('slide-in'); }
   view.classList.toggle('is-solo', solo);
@@ -1136,7 +1137,7 @@ function renderBars() {
   $('#projectInfo').hidden = !(projectOpen && p);
   // Nothing below Details works until a client and a project are chosen
   const locked = !p && !hasTimer();
-  for (const el of [$('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
+  for (const el of [$('#timerStep'), $('.col-right')]) { el.inert = locked; el.classList.toggle('is-locked', locked); }
   setArrow($('#projectToggle'), projectOpen && !!p, 'project brief and links');
   $('#projectToggle').hidden = !p;
   const links = (p?.links || []).filter((l) => safeUrl(l.url));

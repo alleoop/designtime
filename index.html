@@ -30,8 +30,8 @@
     <nav class="tabs" aria-label="Sections">
       <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
       <button class="tab" data-view="projects">Projects</button>
-      <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="clients">Clients</button>
+      <button class="tab" data-view="invoice">Invoice</button>
     </nav>
     <div class="topbar-actions">
       <button id="popoutBtn" class="icon-btn" aria-label="Float a mini timer on top of other apps" title="Float a mini timer on top of other apps" hidden>⧉</button>
@@ -45,17 +45,8 @@
   <!-- Two columns on a wide window, one column when the window is narrow (e.g. split screen). -->
   <main id="view-timer" class="view timer-layout is-active">
    <div class="col-left bare">
-    <!-- Once you've picked: a small line with the date, who it's for, and Change -->
-    <div id="contextRow" class="context-row" hidden>
-      <p class="context-line"><span id="timerDate"></span> <span aria-hidden="true">·</span> <span id="ctxWho"></span>
-        <button type="button" id="changeWhoBtn" class="btn-link">Change</button>
-        <button type="button" id="newProjectLink" class="btn-link">+ New project</button></p>
-      <p class="project-total"><span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span> <span id="projectTotal"></span></p>
-    </div>
-
-    <!-- Step 1 (first time, or after Change): who is this for? -->
-    <section id="whoStep" class="who-step" aria-labelledby="whoHeading" hidden>
-      <h2 id="whoHeading" class="ask">Who is this for?</h2>
+    <!-- Who it's for: client and project, as rows like the New project page -->
+    <div id="pickRow" class="pick-rows">
     <section class="pick-box" aria-label="Client">
       <div class="pick-head">
         <label for="clientSelect" class="pick-label">Client</label>
@@ -93,8 +84,10 @@
         <div class="save-row"><button type="button" class="btn btn-primary" data-fold="project">Save</button></div>
       </div>
     </section>
-      <button type="button" id="whoDoneBtn" class="btn btn-big rainbow-btn">Continue</button>
-    </section>
+      <p class="pick-total"><span class="np-row-label">Project total</span> <span><span id="liveDot" class="live-dot" role="img" aria-label="Timer stopped" title="Timer stopped"></span> <span id="projectTotal">0m</span></span></p>
+    </div>
+    <div hidden><div id="contextRow"></div><span id="timerDate"></span><span id="ctxWho"></span><button type="button" id="changeWhoBtn"></button><button type="button" id="newProjectLink"></button>
+      <section id="whoStep"></section><button type="button" id="whoDoneBtn"></button></div>
 
     <!-- Step 2: what are you working on? Then the timer. -->
     <section id="timerStep" class="timer-step" aria-label="Timer">
@@ -136,8 +129,8 @@
 
    <div class="col-right">
     <section class="todo-panel" aria-labelledby="todoHeading">
-      <h2 id="todoHeading">Project Breakdown</h2>
-      <p class="hint">Your project is the main branch. Add the tasks you'll do under it, time them, then tick them and press Log.</p>
+      <h2 id="todoHeading">Project breakdown <span id="buildBadge" class="build-badge" hidden>In progress</span></h2>
+      <p class="hint">Plan your tasks first, or just press Start and switch as you go. Each task lands here as you time it. Tap ▶ on any task to time it.</p>
       <div id="todoArea">
         <ul id="todoList" class="todo-list tree"></ul>
         <div class="tree-add">
