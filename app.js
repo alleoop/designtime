@@ -403,7 +403,45 @@ function renderClouds() {
   const key = myClouds().join('|') + '|' + (currentTask()?.name || '') + (hasTimer() || isRunning());
   const box = $('#cloudList');
   if (box.dataset.key !== key && !box.querySelector('input:focus')) { box.innerHTML = cloudHtml(); box.dataset.key = key; }
+  placeClouds();
 }
+/* v74: drag a cloud anywhere; it remembers where you left it. A plain tap still names or switches. */
+const cloudKey = (el) => (el.id === 'newCloud' ? '+' : el.querySelector('[data-cloud]')?.dataset.cloud || '');
+function placeClouds() {
+  const pos = data.settings.cloudPos || {};
+  const box = $('#skyClouds'); const w = box.clientWidth;
+  $$('#skyClouds .sky-cloud').forEach((el) => {
+    const p = pos[cloudKey(el).toLowerCase()];
+    if (p && w) { el.style.left = `${p.fx * w}px`; el.style.top = `${p.y}px`; el.style.right = 'auto'; }
+    else { el.style.left = el.style.top = el.style.right = ''; }
+  });
+}
+window.addEventListener('resize', placeClouds);
+let cloudDrag = null, cloudJustDragged = false;
+$('#skyClouds').addEventListener('pointerdown', (ev) => {
+  const el = ev.target.closest('.sky-cloud');
+  if (!el || ev.button !== 0 || ev.target.closest('input, .cloud-tool') || window.innerWidth <= 860) return;
+  const r = el.getBoundingClientRect();
+  cloudDrag = { el, sx: ev.clientX, sy: ev.clientY, ox: ev.clientX - r.left, oy: ev.clientY - r.top, moved: false, id: ev.pointerId };
+});
+window.addEventListener('pointermove', (ev) => {
+  const d = cloudDrag; if (!d) return;
+  if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 6) return;
+  if (!d.moved) { d.moved = true; d.el.classList.add('is-dragging'); try { d.el.setPointerCapture(d.id); } catch (e) { /* fine */ } }
+  const b = $('#skyClouds').getBoundingClientRect();
+  const x = Math.max(-b.left, Math.min(ev.clientX - d.ox - b.left, window.innerWidth - b.left - d.el.offsetWidth));
+  const y = Math.max(-b.top, ev.clientY - d.oy - b.top);
+  d.el.style.left = `${x}px`; d.el.style.top = `${y}px`; d.el.style.right = 'auto';
+});
+window.addEventListener('pointerup', () => {
+  const d = cloudDrag; cloudDrag = null; if (!d || !d.moved) return;
+  d.el.classList.remove('is-dragging');
+  const w = $('#skyClouds').clientWidth;
+  const k = cloudKey(d.el).toLowerCase();
+  if (k && w) { (data.settings.cloudPos ||= {})[k] = { fx: parseFloat(d.el.style.left) / w, y: parseFloat(d.el.style.top) }; save(); }
+  cloudJustDragged = true; setTimeout(() => { cloudJustDragged = false; }, 0);
+});
+$('#skyClouds').addEventListener('click', (ev) => { if (cloudJustDragged) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
 /** Turns a cloud (or the empty rainbow one) into a little text box. */
 function cloudInput(host, value, done) {
   host.innerHTML = `<input class="cloud-input" type="text" maxlength="40" value="${esc(value)}" placeholder="Name a task" aria-label="Task name for this cloud">`;

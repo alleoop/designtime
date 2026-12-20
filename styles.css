@@ -1243,3 +1243,7 @@ dialog:not(.ref-viewer) > form { width: auto !important; max-width: 100%; min-wi
 /* v73: "+0:12 now" on the live breakdown row + session total, like the pop-up */
 .todo-nowtag { align-self: center; margin-right: 4px; }
 .todo-session { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 4px; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.5); border: 1px solid rgba(30,58,95,.10); font-size: .9rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* v74: draggable clouds */
+@media (min-width: 861px) { .sky-cloud { touch-action: none; user-select: none; -webkit-user-select: none; } }
+.sky-cloud.is-dragging { animation: none; cursor: grabbing; z-index: 5; transform: scale(1.06); transition: none; }
