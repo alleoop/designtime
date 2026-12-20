@@ -878,3 +878,18 @@ body, body:has(#view-invoice.is-active), body:has(#view-timer.is-active), body:h
 .client-card .card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .new-client-form { display: flex; gap: 12px; align-items: center; margin: 6px 0 18px; flex-wrap: wrap; }
 .new-client-form .ask-input { flex: 1; min-width: 220px; font-size: 1.4rem; padding: 6px 0 !important; }
+
+/* v47: Timer is home. One column: big timer on top, widget controls, tasks one by one */
+#view-timer.is-active { grid-template-columns: minmax(0, 1fr) !important; }
+#view-timer .col-left.bare, #view-timer .col-right { width: 100%; max-width: 680px; margin: 0 auto; }
+#view-timer .col-right { position: static; }
+.timer-step { text-align: center; justify-items: center; }
+.timer-step .time-display { text-align: center; font-size: clamp(72px, 12vw, 132px); line-height: 1; margin: 6px 0 4px; }
+.timer-step:not(.is-on) .time-display { color: rgba(21, 21, 29, .28); }
+.timer-step .ask { text-align: center; }
+.ask-input { text-align: center; max-width: 560px; }
+.timer-step .controls { justify-content: center; }
+.reset-row, .timer-step .hint { text-align: center; }
+.done-so-far { width: 100%; text-align: left; margin-top: 10px; }
+.done-row.is-live .done-name { color: var(--accent); }
+.context-row { max-width: 680px; }

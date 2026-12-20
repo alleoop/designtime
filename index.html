@@ -28,8 +28,8 @@
   <header class="topbar">
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
-      <button class="tab" data-view="projects">Projects</button>
       <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
+      <button class="tab" data-view="projects">Projects</button>
       <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="clients">Clients</button>
     </nav>
@@ -98,9 +98,9 @@
 
     <!-- Step 2: what are you working on? Then the timer. -->
     <section id="timerStep" class="timer-step" aria-label="Timer">
+      <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <label for="taskInput" id="askLabel" class="ask">What are you working on?</label>
       <input id="taskInput" class="ask-input" type="text" placeholder="Sketches" maxlength="120" autocomplete="off">
-      <div id="timeDisplay" class="time-display" role="timer" hidden>00:00:00</div>
       <div class="controls">
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
         <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Switch task</button>
@@ -110,7 +110,7 @@
       <p class="hint" id="timerHint" aria-live="polite"></p>
       <!-- Only after a switch: what you've done this session -->
       <section id="doneSoFar" class="done-so-far" hidden aria-labelledby="doneHeading">
-        <h3 id="doneHeading">Done so far</h3>
+        <h3 id="doneHeading">Tasks</h3>
         <ul id="doneList" class="done-list"></ul>
       </section>
       <!-- Reference pictures: what you worked on, so you remember later -->

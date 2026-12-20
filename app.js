@@ -491,7 +491,6 @@ function renderTimerControls() {
   input.placeholder = on ? 'What are you working on now?' : 'Sketches';
   $('#askLabel').textContent = on ? 'Now working on' : 'What are you working on?';
   $('#timerStep').classList.toggle('is-on', on);
-  $('#timeDisplay').hidden = !on;
   // first time (or after Change): ask who it's for before anything else
   const who = !p || !data.settings.whoDone;
   $('#whoStep').hidden = !who;
@@ -508,7 +507,7 @@ function renderTimerControls() {
   $('#stopBtn').hidden = !on;
   renderDoneSoFar();
   const pid = p?.id;
-  const review = runChunks().length > 0 || (!on && !!pid && data.entries.some((e) => e.projectId === pid));
+  const review = !on && !!pid && data.entries.some((e) => e.projectId === pid);
   const solo = who || !review;
   const view = $('#view-timer');
   if (view.classList.contains('is-solo') && !solo) { $('.col-right').classList.remove('slide-in'); void $('.col-right').offsetWidth; $('.col-right').classList.add('slide-in'); }
@@ -534,18 +533,20 @@ function renderRateNudge() {
 }
 /** "Done so far": tasks you switched away from this session (only shows once you've switched). */
 function renderDoneSoFar() {
-  const seen = new Set();
-  const ids = runChunks().map((c) => c.taskId).reverse().filter((id) => id !== data.current.taskId && !seen.has(id) && seen.add(id));
-  const list = ids.map(task).filter((x) => x && !x.archived);
+  const p = currentProject();
+  const lastStart = (x) => data.entries.filter((e) => e.taskId === x.id).reduce((m, e) => Math.max(m, e.start), x.id === data.current.taskId ? Date.now() : 0);
+  const list = (p ? projectTasks() : []).filter((x) => x.name && (x.id === data.current.taskId || data.entries.some((e) => e.taskId === x.id)))
+    .sort((a, b) => lastStart(b) - lastStart(a));
   $('#doneSoFar').hidden = !list.length;
   $('#doneList').innerHTML = list.map((x) => {
     const refs = (x.refs?.length || 0) + (x.links?.length || 0);
-    return `<li class="done-row ${x.unnamed ? 'is-unnamed' : ''}">
+    const live = x.id === data.current.taskId && hasTimer();
+    return `<li class="done-row ${x.unnamed ? 'is-unnamed' : ''} ${live ? 'is-live' : ''}">
       <span class="done-name">${x.unnamed ? 'Unnamed task <span class="todo-needs">· needs a name</span>' : esc(x.name)}</span>
-      <span class="done-time">${short(taskMs(x))}</span>
+      ${live ? '<span class="todo-live">Timing</span>' : ''}<span class="done-time" data-todo-time="${x.id}">${short(taskMs(x))}</span>
       <button type="button" class="ref-line" data-ref-task="${x.id}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>
       <button type="button" class="btn-link" data-edit-task="${x.id}" aria-label="Edit ${esc(partName(x))}: name and time">Edit</button>
-      <button type="button" class="todo-play" data-play="${x.id}" aria-label="Time ${esc(partName(x))} again">▶</button>
+      ${live ? '' : `<button type="button" class="todo-play" data-play="${x.id}" aria-label="Time ${esc(partName(x))} again">▶</button>`}
     </li>`;
   }).join('');
 }
@@ -2030,7 +2031,6 @@ $('#invFrom').value = dateInputValue(startOf('month'));
 $('#invTo').value = dateInputValue(Date.now());
 
 renderAll();
-if (!hasTimer()) showView('projects');
 function showIntro() {
   const el = $('#intro');
   el.hidden = false; el.classList.remove('is-leaving');
@@ -2043,7 +2043,7 @@ function closeIntro() {
   data.settings.introSeen = true; save();
   el.classList.add('is-leaving');
   setTimeout(() => { el.hidden = true; el.classList.remove('is-on', 'is-leaving'); }, 400);
-  if (!hasTimer()) showView('projects');
+  showView('timer');
 }
 $('#introGo').addEventListener('click', closeIntro);
 $('#introSkip').addEventListener('click', closeIntro);
