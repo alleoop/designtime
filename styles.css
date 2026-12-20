@@ -919,3 +919,30 @@ body, body:has(#view-invoice.is-active), body:has(#view-timer.is-active), body:h
   background: linear-gradient(90deg, #f9a825, #4ade80, #38bdf8, #a78bfa); background-size: 300% 100%; animation: rainbow-slide 6s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .build-badge { animation: none; } }
 .topbar { position: static !important; }
+
+/* v49: glass everywhere, no solid white boxes */
+:root { --glass: rgba(255, 255, 255, 0.38); --glass-strong: rgba(255, 255, 255, 0.6); --glass-line: rgba(255, 255, 255, 0.7); }
+input[type=text], input[type=email], input[type=number], input[type=date], input[type=tel], input[type=url], select, textarea,
+.pick-rows .pick-select {
+  background: rgba(255, 255, 255, 0.35) !important; border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 1px 2px rgba(14, 60, 100, .04); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ask-input, .np-name, .new-client-form .ask-input { background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(3, 105, 161, .25) !important; box-shadow: none !important; backdrop-filter: none; }
+.btn:not(.rainbow-btn):not(.btn-primary), .btn-small:not(.rainbow-btn):not(.btn-primary-small), .icon-btn, .arrow-btn, .chip {
+  background: rgba(255, 255, 255, 0.4) !important; border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 1px 2px rgba(14, 60, 100, .05); }
+.btn:not(.rainbow-btn):not(.btn-primary):hover, .btn-small:not(.rainbow-btn):not(.btn-primary-small):hover { background: rgba(255, 255, 255, 0.65) !important; }
+.todo, .entry, .card-project, .done-row, .new-task, .tree-add .new-task, #newTaskForm {
+  background: rgba(255, 255, 255, 0.3) !important; border: 1px solid rgba(255, 255, 255, 0.7) !important; }
+.todo.is-current { background: rgba(224, 242, 254, 0.55) !important; border-color: rgba(3, 105, 161, .35) !important; }
+.todo.is-unnamed { background: rgba(255, 251, 235, 0.55) !important; border: 1.5px dashed #d97706 !important; }
+.tabs .tab.is-active, .seg-btn.is-on { background: rgba(255, 255, 255, 0.7); }
+.panel, .client-card, .project-card, .rate-nudge, .pick-rows, .np-rows, #view-timer .todo-panel {
+  background: var(--glass) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 10px 40px rgba(14, 90, 140, 0.08) !important; }
+.invoice-sheet { background: rgba(255, 255, 255, 0.85); }
+.mini { background: transparent; }
+input.ask-input, input.np-name, .new-client-form input.ask-input { background: transparent !important; border: 0 !important; border-bottom: 2px solid rgba(3, 105, 161, .25) !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-radius: 0 !important; }
+.timer-step.is-on input.ask-input { border-bottom-color: transparent !important; }
+.timer-step.is-on input.ask-input:hover, .timer-step.is-on input.ask-input:focus { border-bottom-color: rgba(3, 105, 161, .5) !important; }
+input.np-name { border-bottom-color: transparent !important; }
+input.np-name:focus { border-bottom-color: rgba(3, 105, 161, .35) !important; }
