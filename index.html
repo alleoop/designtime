@@ -376,7 +376,8 @@
         <button id="exportCsvBtn" class="btn">Export time as CSV</button>
       </div>
       <p class="hint">Starting over? This erases every client, project, part and logged time on this computer. Your name, rate and invoice settings stay.</p>
-      <div class="panel-actions"><button id="eraseBtn" class="btn btn-danger">Erase all clients, projects and time</button></div>
+      <div class="panel-actions"><button id="eraseBtn" class="btn btn-danger">Erase all clients, projects and time</button>
+        <button type="button" id="replayIntroBtn" class="btn">Replay the intro</button></div>
     </section>
   </main>
 
@@ -468,6 +469,21 @@
       <div class="dialog-actions"><span class="spacer"></span><button value="close" class="btn btn-primary">Done</button></div>
     </form>
   </dialog>
+
+  <!-- Intro: first open only. Clouds drift, a rainbow draws itself, then on to Projects. -->
+  <div id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" hidden>
+    <span class="cloud c1" aria-hidden="true"></span><span class="cloud c2" aria-hidden="true"></span><span class="cloud c3" aria-hidden="true"></span>
+    <div class="intro-inner">
+      <svg class="intro-rainbow" viewBox="0 0 200 110" aria-hidden="true">
+        <defs><linearGradient id="introRb" x1="0" x2="1"><stop offset="0" stop-color="#f9d423"/><stop offset=".33" stop-color="#4ade80"/><stop offset=".66" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+        <path pathLength="1" d="M20 100a80 80 0 0 1 160 0" fill="none" stroke="url(#introRb)" stroke-width="14" stroke-linecap="round"/>
+      </svg>
+      <h1 id="introTitle" class="intro-title">designtime</h1>
+      <p class="intro-line">Time tracking for independent designers</p>
+      <button type="button" id="introGo" class="btn btn-big rainbow-btn">Get started</button>
+      <button type="button" id="introSkip" class="btn-link">Skip</button>
+    </div>
+  </div>
 
   <template id="miniTemplate">
     <div class="mini">

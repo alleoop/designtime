@@ -2016,4 +2016,23 @@ $('#invTo').value = dateInputValue(Date.now());
 
 renderAll();
 if (!hasTimer()) showView('projects');
+function showIntro() {
+  const el = $('#intro');
+  el.hidden = false; el.classList.remove('is-leaving');
+  void el.offsetWidth; el.classList.add('is-on');
+  setTimeout(() => $('#introGo').focus(), 50);
+}
+function closeIntro() {
+  const el = $('#intro');
+  if (el.hidden) return;
+  data.settings.introSeen = true; save();
+  el.classList.add('is-leaving');
+  setTimeout(() => { el.hidden = true; el.classList.remove('is-on', 'is-leaving'); }, 400);
+  if (!hasTimer()) showView('projects');
+}
+$('#introGo').addEventListener('click', closeIntro);
+$('#introSkip').addEventListener('click', closeIntro);
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#intro').hidden) closeIntro(); });
+$('#replayIntroBtn').addEventListener('click', showIntro);
+if (!data.settings.introSeen) showIntro();
 setInterval(renderTimer, 1000);
