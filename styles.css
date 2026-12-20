@@ -1144,3 +1144,23 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .mini-nowtag { flex: none; }
 .sky-cloud .cloud-tools { position: absolute; top: -12px; right: -8px; z-index: 3; }
 .mini-list .mini-row { text-align: left; justify-content: flex-start; }
+
+/* v58: the "+" cloud lives in the ring, in Emails' old spot */
+.cloud-list { display: contents; }
+.sky-cloud.new-cloud { position: absolute; margin: 0 !important; justify-self: auto; align-self: auto; animation: cloud-bob 6s ease-in-out infinite; animation-delay: -3.5s; }
+.sky-cloud.new-cloud.sc5 { right: 40px; top: 170px; }
+.new-cloud-label { padding: 12px 34px 8px; font-size: 1.9rem; font-weight: 600; line-height: 1; }
+@media (max-width: 860px) { .sky-cloud.new-cloud { position: relative; right: auto !important; top: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .sky-cloud.new-cloud { animation: none; } }
+/* v58: rows easier to see (still soft glass) */
+.todo, .entry, .card-project, .done-row, .new-task, .tree-add .new-task, #newTaskForm {
+  background: rgba(255, 255, 255, 0.62) !important; border: 1px solid rgba(30, 58, 95, 0.12) !important;
+  box-shadow: 0 2px 10px rgba(14, 60, 100, 0.06) !important; }
+.todo.is-current { background: rgba(224, 242, 254, 0.8) !important; border-color: rgba(3, 105, 161, .35) !important; }
+.todo.is-unnamed { background: rgba(255, 251, 235, 0.8) !important; border: 1.5px dashed #d97706 !important; }
+.chip { border: 1px solid rgba(30, 58, 95, 0.12) !important; background: rgba(255, 255, 255, 0.62) !important; }
+/* v58: the two top bumps stay joined and centred, however wide the cloud gets */
+.sky-cloud::before { left: calc(50% - 40px) !important; right: auto !important; }
+.sky-cloud::after { left: calc(50% + 2px) !important; right: auto !important; }
+.sky-cloud.is-small::before { left: calc(50% - 20px) !important; }
+.sky-cloud.is-small::after { left: calc(50% + 1px) !important; }

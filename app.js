@@ -379,15 +379,21 @@ function swipe() {
   for (const c of cards) { c.classList.remove('is-swiping'); void c.offsetWidth; c.classList.add('is-swiping'); setTimeout(() => c.classList.remove('is-swiping'), 700); }
 }
 /* ---- Clouds: everyday design work, one tap to name or switch the task ---- */
-const CLOUD_TASKS = ['Sketches', 'Moodboard', 'Research', 'Revisions', 'Client call', 'Emails', 'Exporting', 'Admin'];
-const MAX_CLOUDS = 12;
-const myClouds = () => (data.settings.clouds ||= CLOUD_TASKS.slice());
+const CLOUD_TASKS = ['Sketches', 'Moodboard', 'Research', 'Revisions', 'Client call', 'Exporting', 'Admin'];
+const MAX_CLOUDS = 11;
+const CLOUD_SLOTS = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]; // slot 5 (right side) is the "+" cloud
+function myClouds() {
+  const s = data.settings;
+  if (!s.clouds) s.clouds = CLOUD_TASKS.slice();
+  if (!s.cloudsV2) { s.clouds = s.clouds.filter((n) => n !== 'Emails'); s.cloudsV2 = true; } // the "+" cloud took Emails' place
+  return s.clouds;
+}
 function cloudHtml() {
   const cur = currentTask();
   const on = hasTimer() || isRunning();
   return myClouds().map((n, i) => {
     const isOn = on && cur && !cur.unnamed && cur.name.toLowerCase() === n.toLowerCase();
-    return `<div class="sky-cloud sc${i}${isOn ? ' is-on' : ''}">
+    return `<div class="sky-cloud sc${CLOUD_SLOTS[i]}${isOn ? ' is-on' : ''}">
       <button type="button" class="cloud-pick" data-cloud="${esc(n)}">${esc(n)}</button>
       <span class="cloud-tools"><button type="button" class="cloud-tool" data-cloud-edit="${i}" aria-label="Rename the ${esc(n)} cloud" title="Rename">✎</button><button type="button" class="cloud-tool" data-cloud-x="${i}" aria-label="Remove the ${esc(n)} cloud" title="Remove">×</button></span>
     </div>`;
@@ -395,7 +401,7 @@ function cloudHtml() {
 }
 function renderClouds() {
   const key = myClouds().join('|') + '|' + (currentTask()?.name || '') + (hasTimer() || isRunning());
-  const box = $('#skyClouds');
+  const box = $('#cloudList');
   if (box.dataset.key !== key && !box.querySelector('input:focus')) { box.innerHTML = cloudHtml(); box.dataset.key = key; }
 }
 /** Turns a cloud (or the empty rainbow one) into a little text box. */
@@ -409,13 +415,13 @@ function cloudInput(host, value, done) {
 }
 $('#skyClouds').addEventListener('click', (ev) => {
   const x = ev.target.closest('[data-cloud-x]');
-  if (x) { myClouds().splice(+x.dataset.cloudX, 1); save(); $('#skyClouds').dataset.key = ''; renderClouds(); return; }
+  if (x) { myClouds().splice(+x.dataset.cloudX, 1); save(); $('#cloudList').dataset.key = ''; renderClouds(); return; }
   const ed = ev.target.closest('[data-cloud-edit]');
   if (ed) {
     const i = +ed.dataset.cloudEdit; const host = ed.closest('.sky-cloud');
     cloudInput(host, myClouds()[i], (v) => {
       if (v === '') myClouds().splice(i, 1); else if (v) myClouds()[i] = v;
-      save(); $('#skyClouds').dataset.key = ''; renderClouds();
+      save(); $('#cloudList').dataset.key = ''; renderClouds();
     });
   }
 });
@@ -427,11 +433,11 @@ $('#newCloud').addEventListener('click', (ev) => {
     host.innerHTML = NEW_CLOUD_HTML;
     if (!v) return;
     if (!myClouds().some((n) => n.toLowerCase() === v.toLowerCase())) { if (myClouds().length >= MAX_CLOUDS) myClouds().pop(); myClouds().push(v); }
-    save(); $('#skyClouds').dataset.key = '';
+    save(); $('#cloudList').dataset.key = '';
     cloudPick(v); renderClouds();
   });
 });
-const NEW_CLOUD_HTML = '<span class="new-cloud-label"><span aria-hidden="true">+</span> New task</span>';
+const NEW_CLOUD_HTML = '<span class="new-cloud-label" aria-hidden="true">+</span>';
 function cloudPick(name) {
   const cur = currentTask();
   const on = hasTimer() || isRunning();
