@@ -484,6 +484,13 @@ function stopTimer() {
     $('#fileDialog').showModal();
   }
 }
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('[data-open-who]')) return;
+  const p = currentProject(); const f = $('#fileForm');
+  f.client.value = p && p.client !== 'No client yet' ? p.client : '';
+  f.project.value = p && p.name !== 'Untitled project' ? p.name : '';
+  $('#fileDialog').showModal();
+});
 $('#fileForm').addEventListener('submit', (ev) => {
   if (ev.submitter && ev.submitter.value !== 'save') return;
   const f = ev.target;
@@ -1095,6 +1102,10 @@ function renderEntries() {
   const open = all.filter((e) => !e.billed);
   const done = all.filter((e) => e.billed);
   const ms = open.reduce((s, e) => s + e.durationMs, 0);
+  const dp = currentProject();
+  $('#draftFor').innerHTML = !dp ? '' : (dp.placeholder
+    ? `<span>${esc(dp.client === 'No client yet' ? 'No client yet' : dp.client)} · ${esc(dp.name)}</span> <button type="button" class="btn-link" data-open-who>Choose client and project</button>`
+    : `<span class="draft-for-client">${esc(dp.client)}</span> · <span class="draft-for-proj">${esc(dp.name)}</span>`);
   $('#entriesTotals').innerHTML = open.length ? esc(`${short(ms)} ready for your next invoice${cp ? ' · ' + money(hours(ms) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}`) + ' <button type="button" class="btn-link rate-edit-link" data-view="settings" data-goto="rateHelper" aria-label="Edit your hourly rate in Settings"><span aria-hidden="true">✎</span> Edit rate</button>' : '';
   $('#entriesEmpty').hidden = open.length > 0;
   $('#invoiceCta').hidden = !open.length;

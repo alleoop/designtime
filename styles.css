@@ -1216,3 +1216,7 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 #clientEditForm { display: grid; gap: 12px; min-width: min(420px, 80vw); }
 #clientEditForm label { display: grid; gap: 4px; }
 #clientEditForm textarea { font: inherit; }
+.draft-for { margin: 4px 0 0; font-size: .95rem; color: var(--muted); }
+.draft-for-client { color: var(--muted); }
+.draft-for-proj { font-weight: 700; color: var(--text); }
+.draft-for .btn-link { margin-left: 6px; font-size: .9rem; }
