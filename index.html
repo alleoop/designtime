@@ -28,8 +28,8 @@
   <header class="topbar">
     <span class="brand">designtime</span>
     <nav class="tabs" aria-label="Sections">
+      <button class="tab" data-view="projects">Projects</button>
       <button class="tab is-active" data-view="timer" aria-current="page">Timer</button>
-      <button class="tab" data-view="projects">Recent projects</button>
       <button class="tab" data-view="invoice">Invoice</button>
       <button class="tab" data-view="clients">Clients</button>
     </nav>
@@ -212,14 +212,78 @@
 
   <!-- ================= CLIENTS VIEW (archive) ================= -->
   <main id="view-projects" class="view">
-    <section class="panel">
-      <div class="section-head">
-        <h2>Recent projects</h2>
-        <button type="button" class="btn-small" data-proj-sort>Newest first ↓</button>
+    <div class="home-head">
+      <h1 class="home-title">Projects</h1>
+      <div class="seg" role="group" aria-label="Show projects">
+        <button type="button" class="seg-btn" data-proj-tab="active">Active</button>
+        <button type="button" class="seg-btn" data-proj-tab="past">Past</button>
       </div>
-      <p class="hint">Every project you've started. "Start working" takes you to the Timer.</p>
-      <ul id="projectsGrid" class="project-cards"></ul>
-    </section>
+    </div>
+    <div class="home-tools" id="homeTools">
+      <button type="button" class="btn btn-big rainbow-btn" data-new-project><span aria-hidden="true">+</span> New project</button>
+      <button type="button" class="btn-small" data-proj-sort>Newest first ↓</button>
+    </div>
+    <ul id="projectsGrid" class="project-cards"></ul>
+    <div id="projectsEmpty" class="home-empty" hidden>
+      <svg class="home-empty-art" viewBox="0 0 160 110" aria-hidden="true">
+        <defs><linearGradient id="rb" x1="0" x2="1"><stop offset="0" stop-color="#f9d423"/><stop offset=".35" stop-color="#4ade80"/><stop offset=".65" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+        <path d="M20 86a60 60 0 0 1 120 0" fill="none" stroke="url(#rb)" stroke-width="10" stroke-linecap="round"/>
+        <g fill="#fff" stroke="#dbeafe" stroke-width="2"><circle cx="30" cy="88" r="14"/><circle cx="46" cy="82" r="16"/><circle cx="62" cy="90" r="12"/>
+        <circle cx="112" cy="88" r="13"/><circle cx="128" cy="82" r="15"/><circle cx="142" cy="90" r="11"/></g>
+      </svg>
+      <p class="home-empty-title" id="projectsEmptyTitle">No projects yet</p>
+      <p class="home-empty-sub" id="projectsEmptySub">Why not start one?</p>
+      <button type="button" class="btn btn-big rainbow-btn" data-new-project><span aria-hidden="true">+</span> New project</button>
+    </div>
+  </main>
+
+  <!-- New project: one page. Cover on the left, everything else on the right. -->
+  <main id="view-newproject" class="view">
+    <form id="npForm" class="np" autocomplete="off">
+      <div class="np-left">
+        <label class="np-cover" id="npCover">
+          <input type="file" id="npCoverInput" accept="image/*" class="visually-hidden">
+          <img id="npCoverImg" alt="" hidden>
+          <span class="np-cover-hint" id="npCoverHint"><span aria-hidden="true">🖼</span> Add a cover or mood board <small>(optional)</small></span>
+        </label>
+        <button type="button" class="btn-link" id="npCoverRemove" hidden>Remove cover</button>
+      </div>
+      <div class="np-right">
+        <div class="np-client">
+          <label for="npClient" class="visually-hidden">Client</label>
+          <select id="npClient" class="np-pill"></select>
+        </div>
+        <label for="npName" class="visually-hidden">Project name</label>
+        <input id="npName" class="np-name" type="text" maxlength="80" placeholder="Project name" required>
+        <div class="np-rows">
+          <label class="np-row"><span class="np-row-label">Start</span><input type="date" id="npStart"></label>
+          <label class="np-row"><span class="np-row-label">Due <small>(optional)</small></span><input type="date" id="npDue"></label>
+          <details class="np-row np-more">
+            <summary><span aria-hidden="true">🔗</span> Add links and references</summary>
+            <textarea id="npLinks" rows="3" placeholder="One link per line: Figma, Drive, the client's site…"></textarea>
+          </details>
+          <details class="np-row np-more">
+            <summary><span aria-hidden="true">📝</span> Add brief and notes</summary>
+            <textarea id="npBrief" rows="5" placeholder="Paste their email or list the deliverables, plus anything else to remember"></textarea>
+          </details>
+        </div>
+        <h2 class="np-sub">Project options</h2>
+        <div class="np-rows">
+          <div class="np-row np-billing" role="radiogroup" aria-label="How you'll charge">
+            <label class="check"><input type="radio" name="npBilling" value="hourly" checked> Hourly rate</label>
+            <label class="check"><input type="radio" name="npBilling" value="flat"> Flat fee</label>
+          </div>
+          <label class="np-row"><span class="np-row-label" id="npRateLabel">Hourly rate</span><input type="number" id="npRate" min="0" step="1" inputmode="decimal"></label>
+          <label class="np-row np-flat" hidden><span class="np-row-label">Flat fee</span><input type="number" id="npFlat" min="0" step="1" inputmode="decimal"></label>
+          <label class="np-row np-flat" hidden><span class="np-row-label">Revision rounds included</span><input type="number" id="npRounds" min="0" step="1" value="2"></label>
+        </div>
+        <p class="hint" id="npError" aria-live="polite"></p>
+        <div class="np-actions">
+          <button type="submit" class="btn btn-big rainbow-btn">Create project</button>
+          <button type="button" class="btn-link" data-view="projects">Cancel</button>
+        </div>
+      </div>
+    </form>
   </main>
 
   <main id="view-clients" class="view">

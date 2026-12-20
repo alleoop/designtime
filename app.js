@@ -428,7 +428,7 @@ function renderChunks() {
 }
 $('#whoDoneBtn').addEventListener('click', () => { if (!currentProject()) return; data.settings.whoDone = true; clientOpen = false; projectOpen = false; save(); renderAll(); $('#taskInput').focus(); });
 $('#changeWhoBtn').addEventListener('click', () => { data.settings.whoDone = false; save(); renderAll(); $('#clientSelect').focus(); });
-$('#newProjectLink').addEventListener('click', () => { data.settings.whoDone = false; save(); renderAll(); newProject(); });
+$('#newProjectLink').addEventListener('click', () => openNewProject(currentClient()?.id));
 $('#doneList').addEventListener('click', (ev) => {
   const pl = ev.target.closest('[data-play]');
   if (pl) { switchToTask(pl.dataset.play, { start: true }); return; }
@@ -1069,6 +1069,9 @@ function newClient() {
   $('#cName').focus(); $('#cName').select();
 }
 function newProject() {
+  return openNewProject(currentClient()?.id);
+}
+function oldNewProject() {
   const c = currentClient();
   if (!c) return newClient();
   const taken = new Set(clientProjects(c).map((p) => p.name));
@@ -1239,11 +1242,13 @@ function dueText(p) {
   return isNaN(d) ? '' : 'Due ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 function projectCardHtml(p, { withClient = true, canWork = true } = {}) {
+  const cover = p.cover ? `<img class="project-cover" src="${esc(p.cover)}" alt="">` : '<span class="project-cover project-cover-empty" aria-hidden="true"></span>';
   const es = data.entries.filter((e) => e.projectId === p.id);
   const ms = es.reduce((a, e) => a + e.durationMs, 0);
   const ready = es.filter((e) => !e.draft && !e.billed).reduce((a, e) => a + e.durationMs, 0);
   const last = es.reduce((m, e) => Math.max(m, e.start), 0);
   return `<li class="project-card ${p.archived ? 'is-finished' : ''}">
+    ${cover}
     <span class="project-card-name">${esc(p.name)}${p.archived ? ' <span class="entry-meta">· finished</span>' : ''}</span>
     <span class="entry-meta">${[withClient ? esc(p.client) : '', 'Started ' + prettyDate(p.createdAt || Date.now()), esc(dueText(p))].filter(Boolean).join(' · ')}</span>
     <span class="entry-meta">${esc(billingText(p))}</span>
@@ -1256,11 +1261,20 @@ function projectCardHtml(p, { withClient = true, canWork = true } = {}) {
   </li>`;
 }
 function renderProjectCards() {
-  const list = sortProjects(data.projects.filter((p) => !p.archived)).concat(sortProjects(data.projects.filter((p) => p.archived)));
-  $('#projectsGrid').innerHTML = list.map((p) => projectCardHtml(p)).join('') || '<li class="hint">No projects yet. Pick a client on the Timer page and add one.</li>';
+  const past = data.settings.projTab === 'past';
+  $$('[data-proj-tab]').forEach((b) => { const on = (b.dataset.projTab === 'past') === past; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  const list = sortProjects(data.projects.filter((p) => !!p.archived === past));
+  $('#projectsGrid').innerHTML = list.map((p) => projectCardHtml(p)).join('');
+  $('#projectsEmpty').hidden = list.length > 0;
+  $('#homeTools').hidden = !list.length;
+  $('#projectsEmptyTitle').textContent = past ? 'No past projects' : 'No projects yet';
+  $('#projectsEmptySub').textContent = past ? 'Finished projects land here.' : 'Why not start one?';
   $$('#view-projects [data-proj-sort]').forEach((b) => { b.outerHTML = sortToggleHtml(); });
 }
 document.addEventListener('click', (ev) => {
+  const pt = ev.target.closest('[data-proj-tab]');
+  if (pt) { data.settings.projTab = pt.dataset.projTab; save(); renderProjectCards(); return; }
+  if (ev.target.closest('[data-new-project]')) { openNewProject(); return; }
   if (ev.target.closest('[data-proj-sort]')) {
     data.settings.projSort = projSortNewest() ? 'old' : 'new';
     save(); renderProjectCards(); renderClients();
@@ -1870,6 +1884,85 @@ function renderMini() {
   for (const x of earlier) { const el = d.querySelector(`[data-mini-time="${x.id}"]`); if (el) el.textContent = short(taskMs(x)); }
 }
 
+/* ---------- New project page ---------- */
+let npCover = '';
+function npClientOptions(selected) {
+  const cs = data.clients.filter((c) => !c.archived).sort((a, b) => a.name.localeCompare(b.name));
+  $('#npClient').innerHTML = '<option value="" disabled>Who is it for?</option>'
+    + cs.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('') + '<option value="__new">+ New client…</option>';
+  $('#npClient').value = selected && client(selected) ? selected : (cs.length ? '' : '');
+}
+function openNewProject(clientId) {
+  const f = $('#npForm');
+  f.reset();
+  npCover = '';
+  $('#npCoverImg').hidden = true; $('#npCoverHint').hidden = false; $('#npCoverRemove').hidden = true;
+  npClientOptions(clientId || data.settings.clientId);
+  $('#npStart').value = dateInputValue(Date.now());
+  $('#npRate').value = +data.settings.defaultRate || 35;
+  $('#npFlat').value = ''; $('#npRounds').value = 2;
+  $('#npError').textContent = '';
+  npBillingFields();
+  showView('newproject');
+  (($('#npClient').value) ? $('#npName') : $('#npClient')).focus();
+}
+function npBillingFields() {
+  const flat = $('#npForm').npBilling.value === 'flat';
+  $$('.np-flat').forEach((el) => { el.hidden = !flat; });
+  $('#npRateLabel').textContent = flat ? 'Hourly rate for extra work' : 'Hourly rate';
+}
+$$('#npForm [name=npBilling]').forEach((r) => r.addEventListener('change', npBillingFields));
+$('#npClient').addEventListener('change', (ev) => {
+  if (ev.target.value !== '__new') return;
+  const name = (prompt('Client name') || '').trim();
+  if (!name) { ev.target.value = ''; return; }
+  const c = clientByName(name) || ensureClient(name);
+  save(); npClientOptions(c.id); $('#npName').focus();
+});
+$('#npCoverInput').addEventListener('change', (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => { // shrink it so it fits in the browser's storage
+    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    npCover = cv.toDataURL('image/jpeg', 0.8);
+    $('#npCoverImg').src = npCover; $('#npCoverImg').hidden = false; $('#npCoverHint').hidden = true; $('#npCoverRemove').hidden = false;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+  ev.target.value = '';
+});
+$('#npCoverRemove').addEventListener('click', () => { npCover = ''; $('#npCoverImg').hidden = true; $('#npCoverHint').hidden = false; $('#npCoverRemove').hidden = true; });
+$('#npForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const c = client($('#npClient').value);
+  const name = $('#npName').value.trim();
+  if (!c) { $('#npError').textContent = 'Pick who this project is for first.'; $('#npClient').focus(); return; }
+  if (!name) { $('#npError').textContent = 'Give your project a name.'; $('#npName').focus(); return; }
+  const p = newProjectFor(c, name);
+  const flat = $('#npForm').npBilling.value === 'flat';
+  p.billing = flat ? 'flat' : 'hourly';
+  p.rate = +$('#npRate').value || +data.settings.defaultRate || 35;
+  p.flatFee = flat ? +$('#npFlat').value || 0 : 0;
+  p.rounds = flat ? +$('#npRounds').value || 0 : 2;
+  p.due = $('#npDue').value || '';
+  const start = $('#npStart').value ? new Date($('#npStart').value + 'T09:00').getTime() : Date.now();
+  p.createdAt = isNaN(start) ? Date.now() : start;
+  p.brief = $('#npBrief').value.trim();
+  p.links = $('#npLinks').value.split('\n').map((x) => x.trim()).filter(Boolean).map((url) => ({ label: '', url }));
+  if (npCover) p.cover = npCover;
+  data.settings.clientId = c.id;
+  data.settings.projectId = p.id;
+  data.settings.whoDone = true;
+  clientOpen = false; projectOpen = false;
+  try { save(); } catch { p.cover = ''; save(); }
+  showView('timer');
+  $('#taskInput').focus();
+});
+
 /* ---------- 9. START-UP ---------- */
 
 if (data.pending) { // from the short-lived "label each chunk" version
@@ -1922,4 +2015,5 @@ $('#invFrom').value = dateInputValue(startOf('month'));
 $('#invTo').value = dateInputValue(Date.now());
 
 renderAll();
+if (!hasTimer()) showView('projects');
 setInterval(renderTimer, 1000);
