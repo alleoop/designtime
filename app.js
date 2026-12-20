@@ -426,17 +426,17 @@ $('#skyClouds').addEventListener('click', (ev) => {
   }
 });
 $('#newCloud').addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.id === 'newCloud') { ev.preventDefault(); $('#newCloud').click(); } });
-$('#newCloud').addEventListener('click', (ev) => {
-  const host = $('#newCloud');
-  if (host.querySelector('input')) return;
-  cloudInput(host, '', (v) => {
-    host.innerHTML = NEW_CLOUD_HTML;
-    if (!v) return;
-    if (!myClouds().some((n) => n.toLowerCase() === v.toLowerCase())) { if (myClouds().length >= MAX_CLOUDS) myClouds().pop(); myClouds().push(v); }
-    save(); $('#cloudList').dataset.key = '';
-    cloudPick(v); renderClouds();
-  });
+$('#newCloud').addEventListener('click', () => { // same as "Add new task": start a fresh task and name it up top
+  if (isRunning()) markSwitch();
+  else { const inp = $('#taskInput'); inp.focus(); inp.select(); }
 });
+/** A brand-new task name gets its own cloud (the oldest one drifts off if the sky is full). */
+function addCloudFor(name) {
+  if (!name || name === 'Unnamed task' || myClouds().some((n) => n.toLowerCase() === name.toLowerCase())) return;
+  if (myClouds().length >= MAX_CLOUDS) myClouds().shift();
+  myClouds().push(name);
+  $('#cloudList').dataset.key = '';
+}
 const NEW_CLOUD_HTML = '<span class="new-cloud-label" aria-hidden="true">+</span>';
 function cloudPick(name) {
   const cur = currentTask();
@@ -694,6 +694,7 @@ function renderDoneSoFar() {
 }
 $('#taskInput').addEventListener('change', (ev) => {
   const name = ev.target.value.trim();
+  addCloudFor(name);
   if (name) ensureSomeProject();
   const t = currentTask();
   if (!name && t && t.name && !hasTimer()) data.current.taskId = null; // cleared: Start times the whole project
@@ -2096,7 +2097,7 @@ $('#popoutBtn').addEventListener('click', async () => {
   tn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') tn.blur(); if (ev.key === 'Escape') { tn.value = ''; tn.blur(); } });
   tn.addEventListener('change', () => {
     const t = currentTask(); const name = tn.value.trim();
-    if (t && name) { renameTask(t, name); save(); renderAll(); }
+    if (t && name) { renameTask(t, name); addCloudFor(name); save(); renderAll(); }
     renderMini();
   });
   $('[data-mini=list]', d).addEventListener('click', (ev) => {

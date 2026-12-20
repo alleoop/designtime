@@ -91,12 +91,12 @@
 
     <!-- Step 2: what are you working on? Then the timer. -->
     <section id="timerStep" class="timer-step" aria-label="Timer">
-      <div id="skyClouds" class="sky-clouds" role="group" aria-label="Quick tasks: tap a cloud to name your task, or switch to it while timing"><div id="newCloud" class="sky-cloud sc5 new-cloud" role="button" tabindex="0" aria-label="New task: name your own cloud" title="New task"><span class="new-cloud-label" aria-hidden="true">+</span></div><div id="cloudList" class="cloud-list"></div></div>
+      <div id="skyClouds" class="sky-clouds" role="group" aria-label="Quick tasks: tap a cloud to name your task, or switch to it while timing"><div id="newCloud" class="sky-cloud sc5 new-cloud" role="button" tabindex="0" aria-label="Add new task" title="Add new task"><span class="new-cloud-label" aria-hidden="true">+</span></div><div id="cloudList" class="cloud-list"></div></div>
       <label for="taskInput" id="askLabel" class="ask">Now working on</label>
       <span class="ask-wrap"><input id="taskInput" class="ask-input" type="text" placeholder="Task name (Sketches)" maxlength="120" autocomplete="off"><span class="ask-pencil" aria-hidden="true">✎</span></span>
       <div id="timeDisplay" class="time-display" role="timer">00:00:00</div>
       <div class="controls">
-        <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">⇄</span> Switch task</button>
+        <button id="markBtn" class="btn btn-big" hidden><span aria-hidden="true">+</span> Add new task</button>
         <button id="playBtn" class="btn btn-big rainbow-btn">▶ Start</button>
         <button id="stopBtn" class="btn btn-big" hidden><span aria-hidden="true">■</span> End session</button>
       </div>
@@ -544,7 +544,7 @@
         <input id="miniTaskName" class="mini-task-input" data-mini="taskname" type="text" maxlength="120" autocomplete="off" title="Click to rename this task">
         <div class="mini-time" data-mini="time" role="timer">00:00:00</div>
         <div class="mini-controls">
-          <button class="btn" data-mini="mark"><span aria-hidden="true">⇄</span> Switch</button>
+          <button class="btn" data-mini="mark"><span aria-hidden="true">+</span> New task</button>
           <button class="btn-round btn-primary" data-mini="play" aria-label="Pause timer">❚❚</button>
           <button class="btn" data-mini="stop"><span aria-hidden="true">■</span> End</button>
         </div>
