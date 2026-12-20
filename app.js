@@ -541,6 +541,65 @@ $('#fileForm').addEventListener('submit', (ev) => {
   }
   applyWho(cname, pname);
 });
+
+/* v76: soft glass dropdowns for client and project boxes. Pick from the list, or just type a new name. */
+const comboClients = () => data.clients.filter((c) => !c.archived && c.name !== 'No client yet').map((c) => c.name);
+const comboProjects = (cname) => {
+  const c = data.clients.find((x) => x.name.toLowerCase() === (cname || '').trim().toLowerCase());
+  if ((cname || '').trim() && !c) return [];
+  return [...new Set(data.projects.filter((p) => !p.archived && !p.placeholder && (!c || p.client === c.name)).map((p) => p.name))];
+};
+function combo(input, getOpts) {
+  if (input.dataset.combo) return;
+  input.dataset.combo = '1';
+  const doc = input.ownerDocument;
+  input.removeAttribute('list');
+  input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'false'); input.setAttribute('aria-autocomplete', 'list');
+  const wrap = doc.createElement('span'); wrap.className = 'combo';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'combo-btn'; btn.tabIndex = -1;
+  btn.setAttribute('aria-label', 'Show the list'); btn.textContent = '▾';
+  const ul = doc.createElement('ul'); ul.className = 'combo-list'; ul.hidden = true; ul.setAttribute('role', 'listbox');
+  wrap.append(btn, ul);
+  const hide = () => { ul.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const show = (all) => {
+    const q = input.value.trim().toLowerCase();
+    let o = getOpts();
+    if (!all && q) o = o.filter((n) => n.toLowerCase().includes(q));
+    if (!all && (!o.length || (o.length === 1 && o[0].toLowerCase() === q))) { hide(); return; } // a new name: just let them type
+    ul.innerHTML = o.length
+      ? o.map((n) => `<li role="option"><button type="button" class="combo-opt">${esc(n)}</button></li>`).join('')
+      : '<li class="combo-empty">Nothing here yet. Type a new name.</li>';
+    ul.hidden = false; input.setAttribute('aria-expanded', 'true');
+  };
+  btn.addEventListener('mousedown', (e) => e.preventDefault());
+  btn.addEventListener('click', () => { if (ul.hidden) { input.focus(); show(true); } else hide(); });
+  input.addEventListener('click', () => { if (ul.hidden) show(true); });
+  input.addEventListener('input', () => show(false));
+  input.addEventListener('blur', () => setTimeout(hide, 150));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !ul.hidden) { e.preventDefault(); e.stopPropagation(); hide(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (ul.hidden) show(true); ul.querySelector('.combo-opt')?.focus(); }
+  });
+  ul.addEventListener('keydown', (e) => {
+    const b = e.target.closest('.combo-opt'); if (!b) return;
+    const li = b.parentElement;
+    if (e.key === 'ArrowDown') { e.preventDefault(); li.nextElementSibling?.querySelector('.combo-opt')?.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (li.previousElementSibling?.querySelector('.combo-opt') || input).focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); input.focus(); }
+  });
+  ul.addEventListener('mousedown', (e) => e.preventDefault());
+  ul.addEventListener('click', (e) => {
+    const b = e.target.closest('.combo-opt'); if (!b) return;
+    input.value = b.textContent;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    hide(); input.focus();
+  });
+}
+combo($('#fileForm').client, comboClients);
+$('#fileForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#fileForm [value=save]').click(); } });
+combo($('#fileForm').project, () => comboProjects($('#fileForm').client.value));
 /* Client details (for "Bill to") */
 function openClientEdit(id) {
   const c = client(id); if (!c) return;
@@ -1721,7 +1780,7 @@ function billHours(ms) {
 const lineAmount = (l) => (l.unit === 'discount' ? -Math.abs((+l.qty || 0) * (+l.rate || 0)) : (+l.qty || 0) * (+l.rate || 0));
 
 /** Turns unbilled time into invoice lines. Simple = one line per part. Detailed = every session with its date and note. */
-function buildLines(entries, detailed = data.settings.invoiceDetail === 'itemised') {
+function buildLines(entries, detailed = false) { // v77: invoices are always Simple, one line per task
   const lines = [];
   const flatIds = [];
   const byProject = new Map();
@@ -1916,6 +1975,11 @@ function maybeRebuild() {
   if (data.invoice?.edited && !data.invoice.sent && !confirm('Undo your edits and fill the invoice from your tracked time again?')) return;
   $('#billedNote').hidden = true;
   buildInvoice(); renderInvoice();
+}
+if (data.settings.invoiceDetail === 'itemised') { // v77: Detailed is gone; start an unsent, unedited draft over as Simple
+  data.settings.invoiceDetail = 'summary';
+  if (data.invoice && !data.invoice.sent && !data.invoice.edited) data.invoice = null;
+  save();
 }
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
 ['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
@@ -2143,6 +2207,7 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=edit]', d).addEventListener('click', () => openWho(who.hidden));
   $('[data-mini=wcancel]', d).addEventListener('click', () => openWho(false));
   wc.addEventListener('input', fillProjects);
+  combo(wc, comboClients); combo(wp, () => comboProjects(wc.value));
   who.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const err = applyWho(wc.value.trim(), wp.value.trim());

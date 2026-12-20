@@ -1247,3 +1247,15 @@ dialog:not(.ref-viewer) > form { width: auto !important; max-width: 100%; min-wi
 /* v74: draggable clouds */
 @media (min-width: 861px) { .sky-cloud { touch-action: none; user-select: none; -webkit-user-select: none; } }
 .sky-cloud.is-dragging { animation: none; cursor: grabbing; z-index: 5; transform: scale(1.06); transition: none; }
+
+/* v76: soft glass dropdowns (client / project) */
+.combo { position: relative; display: block; }
+.combo > input { width: 100%; padding-right: 44px !important; box-sizing: border-box; }
+.combo-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.combo-btn:hover { background: rgba(186,230,253,.5); color: var(--text); }
+.combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; max-height: 220px; overflow-y: auto;
+  background: rgba(248,252,255,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(30,58,95,.12); border-radius: 16px; box-shadow: 0 14px 32px rgba(14,90,140,.16); }
+.combo-opt { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; font: inherit; color: var(--text); cursor: pointer; }
+.combo-opt:hover, .combo-opt:focus-visible { background: rgba(186,230,253,.55); outline: none; }
+.combo-empty { padding: 10px 12px; color: var(--muted); font-size: .9rem; }
+#fileDialog { overflow: visible; }
