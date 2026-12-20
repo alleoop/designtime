@@ -1076,7 +1076,7 @@ function renderEntries() {
   const open = all.filter((e) => !e.billed);
   const done = all.filter((e) => e.billed);
   const ms = open.reduce((s, e) => s + e.durationMs, 0);
-  $('#entriesTotals').textContent = open.length ? `${short(ms)} ready for your next invoice${cp ? ' · ' + money(hours(ms) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}` : '';
+  $('#entriesTotals').innerHTML = open.length ? esc(`${short(ms)} ready for your next invoice${cp ? ' · ' + money(hours(ms) * rateOf(cp)) + ' at ' + moneyShort(rateOf(cp)) + '/h' : ''}`) + ' <button type="button" class="btn-link rate-edit-link" data-view="settings" data-goto="rateHelper" aria-label="Edit your hourly rate in Settings"><span aria-hidden="true">✎</span> Edit rate</button>' : '';
   $('#entriesEmpty').hidden = open.length > 0;
   $('#invoiceCta').hidden = !open.length;
   $('#entriesList').innerHTML = open.map(entryHtml).join('');
@@ -1749,7 +1749,7 @@ function renderInvoice() {
   $('#invDetail').value = data.settings.invoiceDetail || 'summary';
   const sel = $('#invClient');
   const keep = data.invoice?.client || currentClient()?.name || sel.value;
-  sel.innerHTML = clients().map((c) => `<option>${esc(c)}</option>`).join('');
+  sel.innerHTML = clients().map((c) => `<option>${esc(c)}</option>`).join('') + '<option value="__new">+ New client…</option>';
   if (keep && clients().includes(keep)) sel.value = keep;
   if (!clients().length) { $('#invoiceSheet').innerHTML = '<p class="empty">Add a client first (Clients tab).</p>'; return; }
   if (!data.invoice || (!data.invoice.edited && !data.invoice.sent)) buildInvoice(); // follows your latest time until you edit it
@@ -1842,7 +1842,14 @@ $('#invoiceSheet').addEventListener('click', (ev) => {
   }
 });
 
+let invClientBefore = '';
+$('#invClient').addEventListener('focus', () => { invClientBefore = $('#invClient').value; });
 function maybeRebuild() {
+  if ($('#invClient').value === '__new') { // type a new client right here
+    $('#invClient').value = invClientBefore || clients()[0] || '';
+    $('#invNewClient').hidden = false; $('#invNewClientName').value = ''; $('#invNewClientName').focus();
+    return;
+  }
   if (data.invoice?.edited && !data.invoice.sent && !confirm('Undo your edits and fill the invoice from your tracked time again?')) return;
   $('#billedNote').hidden = true;
   buildInvoice(); renderInvoice();
@@ -1850,6 +1857,17 @@ function maybeRebuild() {
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
 ['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
 $('#rebuildInvoiceBtn').addEventListener('click', maybeRebuild);
+$('#invNewClient').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const name = $('#invNewClientName').value.trim();
+  if (!name) { $('#invNewClientName').focus(); return; }
+  const c = ensureClient(name); c.archived = false;
+  $('#invNewClient').hidden = true;
+  save(); renderInvoice();
+  $('#invClient').value = c.name; invClientBefore = c.name;
+  maybeRebuild();
+});
+$('#invNewClientCancel').addEventListener('click', () => { $('#invNewClient').hidden = true; });
 // Save as PDF / Print: afterwards the time on this invoice counts as billed (with an Undo), so it's never billed twice.
 let lastBilled = null;
 $('#printInvoiceBtn').addEventListener('click', () => {
@@ -1954,7 +1972,16 @@ $('#useRateBtn').addEventListener('click', () => {
   save(); renderAll();
 });
 // Typing your own rate counts as setting it
-$('[data-setting=defaultRate]').addEventListener('change', () => { data.settings.rateSet = true; save(); renderAll(); });
+let rateBefore = null;
+$('[data-setting=defaultRate]').addEventListener('focus', () => { rateBefore = +data.settings.defaultRate; });
+$('[data-setting=defaultRate]').addEventListener('change', () => {
+  data.settings.rateSet = true;
+  const now = +data.settings.defaultRate;
+  // projects still on the old default rate follow the new one
+  if (rateBefore !== null && now) data.projects.forEach((p) => { if (+p.rate === rateBefore || !p.rate) p.rate = now; });
+  rateBefore = now;
+  save(); renderAll();
+});
 // "Work out your hourly rate" link on the Timer page scrolls to the helper
 document.addEventListener('click', (ev) => {
   const g = ev.target.closest('[data-goto]');

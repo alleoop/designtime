@@ -181,6 +181,12 @@
    </p>
       <div class="form-grid">
         <label>Client <select id="invClient"></select></label>
+        <form id="invNewClient" class="inv-new-client" hidden>
+          <label class="visually-hidden" for="invNewClientName">New client name</label>
+          <input id="invNewClientName" type="text" maxlength="80" placeholder="New client name" autocomplete="off">
+          <button class="btn btn-primary btn-small">Add</button>
+          <button type="button" class="btn-link" id="invNewClientCancel">Cancel</button>
+        </form>
         <label>Detail
           <select id="invDetail">
             <option value="summary">Simple: one line per part</option>

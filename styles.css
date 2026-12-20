@@ -1176,3 +1176,7 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .mini-who input { width: 100%; min-width: 0; box-sizing: border-box; }
 .mini-who label { min-width: 0; }
 .wip-note { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; font-size: .85rem; color: #7b8a9e; pointer-events: none; z-index: 5; white-space: nowrap; }
+.rate-edit-link { margin-left: 6px; font-size: inherit; }
+.inv-new-client { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.inv-new-client[hidden] { display: none; }
+.inv-new-client input { flex: 1 1 220px; max-width: 360px; }
