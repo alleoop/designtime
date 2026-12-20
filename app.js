@@ -1780,7 +1780,7 @@ function billHours(ms) {
 const lineAmount = (l) => (l.unit === 'discount' ? -Math.abs((+l.qty || 0) * (+l.rate || 0)) : (+l.qty || 0) * (+l.rate || 0));
 
 /** Turns unbilled time into invoice lines. Simple = one line per part. Detailed = every session with its date and note. */
-function buildLines(entries, detailed = false) { // v77: invoices are always Simple, one line per task
+function buildLines(entries, detailed = data.settings.invoiceDetail === 'itemised') {
   const lines = [];
   const flatIds = [];
   const byProject = new Map();
@@ -1975,11 +1975,6 @@ function maybeRebuild() {
   if (data.invoice?.edited && !data.invoice.sent && !confirm('Undo your edits and fill the invoice from your tracked time again?')) return;
   $('#billedNote').hidden = true;
   buildInvoice(); renderInvoice();
-}
-if (data.settings.invoiceDetail === 'itemised') { // v77: Detailed is gone; start an unsent, unedited draft over as Simple
-  data.settings.invoiceDetail = 'summary';
-  if (data.invoice && !data.invoice.sent && !data.invoice.edited) data.invoice = null;
-  save();
 }
 $('#invDetail').addEventListener('change', (ev) => { data.settings.invoiceDetail = ev.target.value; save(); });
 ['#invClient', '#invFrom', '#invTo', '#invDetail'].forEach((id) => $(id).addEventListener('change', maybeRebuild));
