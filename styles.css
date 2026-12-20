@@ -1213,7 +1213,7 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 @media (max-width: 640px) { .inv-parties { grid-template-columns: 1fr; } }
 @media print { .inv-party textarea { border: 0 !important; background: transparent !important; padding: 0 !important; min-height: 0; resize: none; } }
 .client-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#clientEditForm { display: grid; gap: 12px; min-width: min(420px, 80vw); }
+#clientEditForm { display: grid; gap: 12px; }
 #clientEditForm label { display: grid; gap: 4px; }
 #clientEditForm textarea { font: inherit; }
 .draft-for { margin: 4px 0 0; font-size: .95rem; color: var(--muted); }
@@ -1229,3 +1229,13 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .set-grid input[type=text],.set-grid select{height:44px;width:100%;box-sizing:border-box;padding:0 14px !important;font:inherit;margin:0}
 .set-grid textarea{width:100%;box-sizing:border-box;font:inherit;margin:0}
 .set-grid .hint:empty{display:block}
+
+/* v71: roomy, even padding inside every dialog; soft headings; fields stay inset */
+dialog:not(.ref-viewer) { padding: 28px 30px !important; box-sizing: border-box; width: min(460px, 92vw); }
+dialog:not(.ref-viewer) h3 { color: var(--text); margin: 0 0 2px; font-size: 1.3rem; }
+dialog:not(.ref-viewer) form > .hint { margin: 0 0 4px; }
+dialog:not(.ref-viewer) label { display: grid; gap: 6px; }
+dialog:not(.ref-viewer) label.check { display: flex; gap: 8px; align-items: center; }
+dialog input, dialog select, dialog textarea { box-sizing: border-box; max-width: 100%; }
+dialog .dialog-actions { margin-top: 8px; }
+dialog:not(.ref-viewer) > form { width: auto !important; max-width: 100%; min-width: 0; }
