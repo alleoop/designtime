@@ -517,8 +517,15 @@
     <div class="mini">
       <div class="mini-top">
         <span class="mini-proj" data-mini="proj"></span>
-        <button type="button" class="btn-link" data-mini="edit">Edit</button>
+        <button type="button" class="btn-link" data-mini="edit" aria-expanded="false">Edit</button>
       </div>
+      <form class="mini-who" data-mini="who" hidden>
+        <label>Client <input type="text" data-mini="wclient" list="miniClients" maxlength="80" placeholder="Choose or type a client" autocomplete="off"></label>
+        <label>Project <input type="text" data-mini="wproject" list="miniProjects" maxlength="80" placeholder="Choose or name a project" autocomplete="off"></label>
+        <datalist id="miniClients"></datalist><datalist id="miniProjects"></datalist>
+        <p class="mini-who-err" data-mini="werr" aria-live="polite"></p>
+        <span class="mini-who-btns"><button type="button" class="btn-link" data-mini="wcancel">Cancel</button><button class="btn btn-primary">Save</button></span>
+      </form>
       <form class="mini-ask" data-mini="ask">
         <label for="miniName">What are you working on?</label>
         <input id="miniName" data-mini="name" type="text" maxlength="120" placeholder="Sketches" autocomplete="off">

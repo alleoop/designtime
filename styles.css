@@ -1164,3 +1164,14 @@ input.cloud-input:focus { outline: none; border-bottom-color: var(--accent) !imp
 .sky-cloud::after { left: calc(50% + 2px) !important; right: auto !important; }
 .sky-cloud.is-small::before { left: calc(50% - 20px) !important; }
 .sky-cloud.is-small::after { left: calc(50% + 1px) !important; }
+
+/* v59: pop-up "Edit" = choose the client and project right there */
+.mini-who { display: grid; gap: 10px; text-align: left; padding: 14px; border-radius: 18px; background: rgba(255,255,255,.55); border: 1px solid rgba(30,58,95,.12); box-shadow: 0 8px 24px rgba(14,90,140,.08); }
+.mini-who[hidden] { display: none; }
+.mini-who label { display: grid; gap: 4px; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mini-who input { font: inherit; font-size: .95rem; text-transform: none; letter-spacing: 0; color: var(--text); padding: 8px 12px !important; border-radius: 12px !important; }
+.mini-who-btns { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.mini-who-err { margin: 0; font-size: .8rem; color: var(--danger); min-height: 0; }
+.mini-who-err:empty { display: none; }
+.mini-who input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mini-who label { min-width: 0; }

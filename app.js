@@ -498,6 +498,38 @@ $('#fileForm').addEventListener('submit', (ev) => {
   if (oldClient !== p.client && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((c) => c.name !== oldClient);
   save(); renderAll();
 });
+/** Say who the work is for: pick or type a client, and pick or name a project. Time already on an untitled project moves with it. */
+function applyWho(cname, pname) {
+  if (!cname && !pname) return 'Add a client, a project, or both.';
+  const cur = currentProject();
+  const c = cname ? ensureClient(cname) : (cur ? client(data.settings.clientId) : null) || ensureClient('No client yet');
+  c.archived = false;
+  const name = pname || (cur && cur.name) || 'Untitled project';
+  const existing = data.projects.find((p) => p.client === c.name && p.name.toLowerCase() === name.toLowerCase() && p !== cur);
+  const oldClient = cur?.client;
+  if (cur && cur.placeholder && existing) { // fold the untitled work into the project they picked
+    data.tasks.forEach((t) => { if (t.projectId === cur.id) t.projectId = existing.id; });
+    data.entries.forEach((e) => { if (e.projectId === cur.id) e.projectId = existing.id; });
+    data.projects = data.projects.filter((p) => p !== cur);
+    data.settings.clientId = c.id; data.settings.projectId = existing.id;
+  } else if (cur && cur.placeholder) { // name the untitled project
+    cur.client = c.name; cur.name = name;
+    if (c.name !== 'No client yet' && name !== 'Untitled project') cur.placeholder = false;
+    data.settings.clientId = c.id; data.settings.projectId = cur.id;
+  } else if (existing || (cur && cur.client === c.name && cur.name.toLowerCase() === name.toLowerCase())) {
+    const target = existing || cur;
+    if (target !== cur) { if (isRunning()) pause(); commitSession(); data.current.taskId = null; }
+    data.settings.clientId = c.id; data.settings.projectId = target.id;
+  } else { // a brand new project
+    if (isRunning()) pause();
+    commitSession(); data.current.taskId = null;
+    const p = newProjectFor(c, name);
+    data.settings.clientId = c.id; data.settings.projectId = p.id;
+  }
+  if (oldClient && oldClient !== c.name && !data.projects.some((x) => x.client === oldClient)) data.clients = data.clients.filter((x) => x.name !== oldClient);
+  save(); renderAll();
+  return '';
+}
 /** "Start over": takes this run's time back out of the breakdown and clears the clock. */
 function resetTimer() {
   if (!confirm('Are you sure you want to start over? The time from this run will be cleared.')) return;
@@ -2003,7 +2035,30 @@ $('#popoutBtn').addEventListener('click', async () => {
   $('[data-mini=play]', d).addEventListener('click', play);
   $('[data-mini=mark]', d).addEventListener('click', markSwitch);
   $('[data-mini=stop]', d).addEventListener('click', stopTimer);
-  $('[data-mini=edit]', d).addEventListener('click', () => { window.focus(); showView('timer'); });
+  const who = $('[data-mini=who]', d), wc = $('[data-mini=wclient]', d), wp = $('[data-mini=wproject]', d);
+  const fillProjects = () => {
+    const c = data.clients.find((x) => x.name.toLowerCase() === wc.value.trim().toLowerCase());
+    $('#miniProjects', d).innerHTML = (c ? data.projects.filter((p) => p.client === c.name && !p.archived && !p.placeholder) : []).map((p) => `<option value="${esc(p.name)}">`).join('');
+  };
+  const openWho = (show) => {
+    who.hidden = !show; $('[data-mini=edit]', d).setAttribute('aria-expanded', show);
+    if (!show) return;
+    const cp = currentProject();
+    wc.value = cp && cp.client !== 'No client yet' ? cp.client : '';
+    wp.value = cp && cp.name !== 'Untitled project' ? cp.name : '';
+    $('#miniClients', d).innerHTML = data.clients.filter((c) => !c.archived && c.name !== 'No client yet').map((c) => `<option value="${esc(c.name)}">`).join('');
+    fillProjects(); $('[data-mini=werr]', d).textContent = '';
+    (wc.value ? wp : wc).focus();
+  };
+  $('[data-mini=edit]', d).addEventListener('click', () => openWho(who.hidden));
+  $('[data-mini=wcancel]', d).addEventListener('click', () => openWho(false));
+  wc.addEventListener('input', fillProjects);
+  who.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const err = applyWho(wc.value.trim(), wp.value.trim());
+    if (err) { $('[data-mini=werr]', d).textContent = err; return; }
+    openWho(false);
+  });
   $('[data-mini=ask]', d).addEventListener('submit', (ev) => {
     ev.preventDefault();
     $('#taskInput').value = $('[data-mini=name]', d).value.trim();
