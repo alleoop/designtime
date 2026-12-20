@@ -641,6 +641,7 @@ function renderTimer() {
   const t = currentTask();
   if (t && document.activeElement?.dataset?.timeEdit !== t.id) $$(`[data-todo-time="${t.id}"]`).forEach((el) => { el.textContent = short(taskMs(t)); });
   renderChunks();
+  renderTodoSession();
   document.title = isRunning() ? `${clock(ms)} · ${partName(t)}` : 'Designtime';
   renderMini();
 }
@@ -763,7 +764,7 @@ function branchHtml(t, isMain) {
       ${t.unnamed ? `<span class="name-chips" role="group" aria-label="Quick names">${SUGGESTED_PARTS.map((n) => `<button type="button" class="chip" data-name-task="${t.id}" data-name="${esc(n)}">${esc(n.replace(' (meetings & consultations)', ''))}</button>`).join('')}</span>` : ''}
       ${isMain ? '' : `<button type="button" class="ref-line" data-ref-task="${t.id}" aria-label="Attachments for ${esc(t.name)}: ${refs}"><span aria-hidden="true">📎</span> ${refs ? `${refs} attached` : 'Attach'}</button>`}
     </span>
-    ${timeCellHtml(t)}
+    ${on ? '<span class="mini-nowtag todo-nowtag" data-todo-now hidden></span>' : ''}${timeCellHtml(t)}
     <button class="todo-play ${live ? 'is-live' : ''}" data-play="${t.id}" aria-label="${live ? 'Pause' : 'Start timing'} ${esc(partName(t))}">${live ? '❚❚' : '▶'}</button>
     ${isMain ? `<button class="todo-edit" data-edit-project="${t.projectId}" aria-label="Edit project ${esc(partName(t))}: name, client and rate">Edit</button>` : `<button class="todo-edit" data-edit-task="${t.id}" aria-label="Edit ${esc(t.name)}">Edit</button>`}
   </li>`;
@@ -2167,6 +2168,17 @@ function renderMini() {
   const n = new Set([...chunks.map((c) => c.taskId), ...(elapsed() >= 1000 && data.current.taskId ? [data.current.taskId] : [])]).size;
   const sl = d.querySelector('[data-mini-sesslabel]'); if (sl) sl.textContent = on ? `This session · ${n} task${n === 1 ? '' : 's'}` : 'Total on this project';
   const sv = d.querySelector('[data-mini-sess]'); if (sv) sv.textContent = hms(on ? sessMs : rows.reduce((s, x) => s + taskMs(x), 0));
+}
+/** Main page breakdown: "+0:12 now" on the current task and a "This session · N tasks" total, same as the pop-up. */
+function renderTodoSession() {
+  const el = $('#todoSession'); if (!el) return;
+  const now = $('[data-todo-now]');
+  if (now) { now.textContent = `+${ms2(elapsed())} now`; now.hidden = elapsed() < 1000; }
+  const chunks = runChunks();
+  const sessMs = chunks.reduce((s, c) => s + c.ms, 0) + elapsed();
+  const n = new Set([...chunks.map((c) => c.taskId), ...(elapsed() >= 1000 && data.current.taskId ? [data.current.taskId] : [])]).size;
+  el.hidden = !data.current.taskId || sessMs < 1000;
+  if (!el.hidden) el.innerHTML = `<span>This session · ${n} task${n === 1 ? '' : 's'}</span><span>${hms(sessMs)}</span>`;
 }
 const hms = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const ms2 = (ms) => { const s = Math.floor(ms / 1000); return s >= 3600 ? hms(ms) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

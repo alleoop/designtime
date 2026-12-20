@@ -1239,3 +1239,7 @@ dialog:not(.ref-viewer) label.check { display: flex; gap: 8px; align-items: cent
 dialog input, dialog select, dialog textarea { box-sizing: border-box; max-width: 100%; }
 dialog .dialog-actions { margin-top: 8px; }
 dialog:not(.ref-viewer) > form { width: auto !important; max-width: 100%; min-width: 0; }
+
+/* v73: "+0:12 now" on the live breakdown row + session total, like the pop-up */
+.todo-nowtag { align-self: center; margin-right: 4px; }
+.todo-session { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 4px; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.5); border: 1px solid rgba(30,58,95,.10); font-size: .9rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
